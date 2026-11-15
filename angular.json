@@ -39,6 +39,7 @@
               "src/styles.css"
             ],
             "server": "src/main.server.ts",
+            "externalDependencies": ["@node-rs/argon2"],
             "outputMode": "server",
             "security": {
               "allowedHosts": ["localhost"]

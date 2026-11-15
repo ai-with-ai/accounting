@@ -76,7 +76,7 @@ export async function listUsersFor(who: { id: number; profile: string }): Promis
 
 export interface NewUser {
   NICK: string; EMAIL: string; NAME: string | null; SURNAME: string | null;
-  /** SHA-256 of the password, hex encoded (same scheme the login checks). */
+  /** argon2id hash of the password (see auth/password.ts). */
   PASSWORD: string;
   PROFILE: 'ADMIN' | 'CUSTOMER' | 'ACCOUNTANT';
 }
@@ -376,6 +376,15 @@ export async function clearInvoiceDocument(id: number, viewerId?: number): Promi
     [id],
   );
   return result.affectedRows === 0 ? undefined : findInvoiceById(id, viewerId);
+}
+
+/** Replaces a stored hash only if it is still the one the login just verified, so a concurrent password change is never overwritten. */
+export async function upgradeUserPassword(id: number, oldHash: string, newHash: string): Promise<boolean> {
+  const [result] = await getPool().execute<ResultSetHeader>(
+    'UPDATE `user` SET `PASSWORD` = ? WHERE `ID` = ? AND `PASSWORD` = ?',
+    [newHash, id, oldHash],
+  );
+  return result.affectedRows > 0;
 }
 
 export async function findActiveUserByNick(nick: string): Promise<UserRow | undefined> {

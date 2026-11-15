@@ -11,11 +11,10 @@ import {
 } from '@angular/ssr/node';
 import express from 'express';
 import { join } from 'node:path';
-import { timingSafeEqual, createHash } from 'node:crypto';
 import Anthropic from '@anthropic-ai/sdk';
 import {
   isDbConfigured, findActiveUserByNick, listUsers, listUsersFor, findUserAccess, isSupervisorOf, listInvoicesByUser, createInvoice, updateInvoice,
-  createUser, listRelationships, createSupervisorRelationship,
+  createUser, upgradeUserPassword, listRelationships, createSupervisorRelationship,
   getInvoiceStorageInfo, addInvoiceComment, listInvoiceComments, markCommentsSeen, setInvoiceDocument, clearInvoiceDocument, listInvoiceDocuments, listUserDocuments,
   INVOICE_ENUMS, type InvoiceUpdate,
 } from './db/user.repository';
@@ -27,6 +26,7 @@ import { zip } from './app/utils/zip';
 import { classifyInvoice, type InvoiceOwner } from './accounting/classify-invoice';
 import { canAccessUser, isProfile, type Principal } from './auth/access';
 import { signToken, readToken, verifyToken, verifyAdmin } from './auth/token';
+import { hashPassword, verifyPassword, MAX_PASSWORD_LENGTH } from './auth/password';
 import pino from 'pino';
 import pretty from 'pino-pretty';
 import { Writable } from 'node:stream';
@@ -81,10 +81,6 @@ function checkRateLimit(ip: string): boolean {
   if (entry.count >= RATE_LIMIT_MAX) return false;
   entry.count++;
   return true;
-}
-
-function sha256(value: string): Buffer {
-  return createHash('sha256').update(value).digest();
 }
 
 const bearer = (req: express.Request): string => (req.headers['authorization'] ?? '').replace('Bearer ', '');
@@ -145,9 +141,7 @@ app.post('/api/auth/login', async (req, res) => {
     return;
   }
 
-  const incomingPassHash = sha256(password ?? '');
-
-  // Authenticate against the `user` table (PASSWORD = SHA-256 hex of the password).
+  // Authenticate against the `user` table (PASSWORD = argon2id hash; legacy SHA-256 hashes are upgraded on login).
   let dbUser;
   try {
     dbUser = username ? await findActiveUserByNick(username) : undefined;
@@ -156,17 +150,24 @@ app.post('/api/auth/login', async (req, res) => {
     res.status(503).json({ error: 'Service unavailable' });
     return;
   }
-  // Always compare against something so response time doesn't reveal whether the user exists.
-  const storedPassHash = Buffer.from(dbUser?.PASSWORD ?? '', 'hex');
-  const userMatch = !!dbUser;
-  const passMatch = storedPassHash.length === incomingPassHash.length && timingSafeEqual(incomingPassHash, storedPassHash);
+  const plain = typeof password === 'string' ? password : '';
+  const { ok, needsRehash } = await verifyPassword(plain, dbUser?.PASSWORD);
   const profile = dbUser?.PROFILE ?? '';
   const uid = dbUser?.ID ?? 0;
 
-  if (!userMatch || !passMatch) {
+  if (!dbUser || !ok) {
     authLog.warn({ ip, username }, 'Login failed — invalid credentials');
     res.status(401).json({ error: 'Invalid credentials' });
     return;
+  }
+
+  if (needsRehash) {
+    try {
+      const upgraded = await upgradeUserPassword(dbUser.ID, dbUser.PASSWORD, await hashPassword(plain));
+      if (upgraded) authLog.info({ userId: dbUser.ID }, 'Password hash upgraded to argon2id');
+    } catch (err) {
+      authLog.warn({ err, userId: dbUser.ID }, 'Could not upgrade the password hash — has db/018 been applied?');
+    }
   }
 
   const token = signToken({ sub: username, uid, profile, exp: Date.now() + 8 * 60 * 60 * 1000 });
@@ -583,13 +584,13 @@ app.post('/api/admin/users', async (req, res) => {
   if (!/^[A-Za-z0-9_.-]{3,16}$/.test(nick)) { res.status(400).json({ error: 'Invalid nick' }); return; }
   if (email.length > 40 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { res.status(400).json({ error: 'Invalid email' }); return; }
   if (name.length > 30 || surname.length > 40) { res.status(400).json({ error: 'Name or surname too long' }); return; }
-  if (password.length < 8 || password.length > 128) { res.status(400).json({ error: 'Invalid password' }); return; }
+  if (password.length < 8 || password.length > MAX_PASSWORD_LENGTH) { res.status(400).json({ error: 'Invalid password' }); return; }
   if (!isProfile(profile)) { res.status(400).json({ error: 'Invalid profile' }); return; }
 
   try {
     const user = await createUser({
       NICK: nick, EMAIL: email, NAME: name || null, SURNAME: surname || null,
-      PASSWORD: sha256(password).toString('hex'), PROFILE: profile,
+      PASSWORD: await hashPassword(password), PROFILE: profile,
     });
     logger.info({ userId: user.ID, profile, createdBy: me.id }, 'Administration — user created');
     res.status(201).json({ user });
