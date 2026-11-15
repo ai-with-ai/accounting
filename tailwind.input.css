@@ -1,0 +1,84 @@
+@import "tailwindcss";
+@source "./src/**/*.ts";
+@source "./src/**/*.html";
+
+/* Force responsive variants not auto-detected from Angular template literals */
+@source inline("{sm,md,lg,xl}:{flex,hidden,grid,block,inline-flex,flex-col,flex-row,items-center,items-start,justify-between,gap-2,gap-3,gap-4,gap-6,gap-8,w-auto,text-xl,text-4xl,text-5xl,text-7xl,text-lg,grid-cols-2,grid-cols-3,grid-cols-4,p-8,px-6,py-12,py-24,mt-0,mt-1,mb-0}");
+@source inline("md:{flex,hidden,grid,block,flex-col,flex-row,items-center,items-start,items-end,justify-between,justify-center,gap-2,gap-3,gap-4,gap-6,gap-8,w-auto,text-xl,text-4xl,text-5xl,text-7xl,text-lg,grid-cols-2,grid-cols-3,grid-cols-4,p-5,p-8,px-6,py-3,py-4,mt-0,mt-1,space-y-0}");
+@source inline("sm:{flex,hidden,flex-col,flex-row,items-center,gap-2,gap-3,gap-4,w-auto,h-auto,grid-cols-2}");
+
+@theme {
+  /* Colors */
+  --color-primary: #6366f1;
+  --color-primary-dark: #4f46e5;
+  --color-primary-light: #818cf8;
+  --color-accent: #f59e0b;
+  --color-accent-dark: #d97706;
+  --color-surface: #0f172a;
+  --color-surface-alt: #1e293b;
+  --color-surface-card: #1e293b;
+
+  /* Typography */
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', ui-monospace, monospace;
+
+  /* Shape */
+  --radius-card: 1rem;
+  --radius-btn: 0.5rem;
+
+  /* Shadows */
+  --shadow-glow: 0 0 40px color-mix(in srgb, var(--color-primary) 25%, transparent);
+  --shadow-glow-accent: 0 0 40px color-mix(in srgb, var(--color-accent) 25%, transparent);
+}
+
+/*
+ * Accounting tables: below Full HD (1920px) they get tighter so they fit the viewport
+ * instead of widening the page. From 1920px up they keep the roomy default spacing.
+ * Unlayered on purpose: it must win over the (layered) Tailwind padding utilities.
+ */
+@media (max-width: 1919.98px) {
+  .compact-table { font-size: 0.75rem; }
+  .compact-table th,
+  .compact-table td { padding-left: 0.5rem; padding-right: 0.5rem; }
+  .compact-table tbody td { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+  .compact-table thead tr:first-child th { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+  .compact-table th[scope='col'] { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+  .compact-table input[type='search'],
+  .compact-table .filter-btn { min-width: 4rem; }
+  .compact-table .doc-cell { max-width: 26rem; }
+  /* Documento: wide enough for long file names. */
+  .compact-table .col-doc { min-width: 20rem; }
+}
+/* ID and Internacional: as narrow as their filter, at every width. */
+.compact-table .col-id { width: 1%; white-space: nowrap; }
+.compact-table .col-id input[type='search'],
+.compact-table .col-id .filter-btn { min-width: 3.75rem; }
+
+/*
+ * Invoices table: sticky header with OPAQUE separators. With border-collapse the borders of a sticky <thead>
+ * stay behind when scrolling and translucent rgba borders let the rows show through, so the table uses
+ * border-separate and every separator is a solid colour (slate-700, the opaque equivalent of white/10 on surface-alt).
+ */
+#invoices-table { border-collapse: separate; border-spacing: 0; }
+#invoices-table thead th,
+#invoices-table thead td { border-bottom: 1px solid #334155; background-color: var(--color-surface-alt); }
+#invoices-table tbody tr:not(:last-child) > td { border-bottom: 1px solid #263244; }
+/* Superheader (toolbar row) and summary row (last row of the header): same shade, a bit darker than the column headers. */
+#invoices-table thead tr:first-child > th,
+#invoices-table thead tr:last-child > th,
+#invoices-table thead tr:last-child > td { background-color: #18243a; }
+/*
+ * Superheader toolbar: sized to the visible card, not to the (possibly wider) table, so the icons on its right
+ * (attachments, Excel, columns) are always on screen. The cell's side padding is 1rem, 0.5rem below 1920px.
+ */
+#invoices-wrap { container-type: inline-size; }
+#invoices-table .invoice-toolbar { width: calc(100cqw - 2rem); }
+@media (max-width: 1919.98px) {
+  #invoices-table .invoice-toolbar { width: calc(100cqw - 1rem); }
+}
+/* The cells carry the background, so the thead's own square box must not show: round the superheader's top corners like the card. */
+#invoices-table thead { background: transparent; }
+#invoices-table thead tr:first-child > th { border-top-left-radius: var(--radius-card); border-top-right-radius: var(--radius-card); }
+
+/* Summary tables above the invoices: 14px (compact-table would force 12px below 1920px). */
+.compact-table.summary-table { font-size: 0.875rem; }

@@ -1,0 +1,136 @@
+<section class="min-h-screen py-24 px-4 max-w-5xl mx-auto">
+  <div class="mb-10">
+    <h1 class="text-4xl md:text-5xl font-bold mb-4">{{ 'ADMIN.TITLE' | translate }}</h1>
+    <p class="text-slate-400 text-lg max-w-xl">{{ 'ADMIN.SUBTITLE' | translate }}</p>
+  </div>
+
+  @if (loading()) {
+    <p class="text-slate-400">{{ 'ACCOUNTING.LOADING' | translate }}</p>
+  } @else if (loadError()) {
+    <p class="text-red-400" role="alert">{{ 'ACCOUNTING.ERROR' | translate }}</p>
+  } @else {
+    <!-- New user -->
+    <div class="bg-surface-alt rounded-card border border-white/10 p-6 mb-8">
+      <h2 class="text-xl font-semibold mb-4">{{ 'ADMIN.NEW_USER' | translate }}</h2>
+      <form (ngSubmit)="createUser()" novalidate class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label for="u-nick" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.COL_NICK' | translate }} *</label>
+          <input id="u-nick" name="nick" [(ngModel)]="nick" maxlength="16" autocomplete="off"
+                 class="w-full px-3 py-2 rounded-btn bg-surface border border-white/15 focus:border-primary/60 focus:outline-none text-sm text-white" />
+        </div>
+        <div>
+          <label for="u-email" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.COL_EMAIL' | translate }} *</label>
+          <input id="u-email" name="email" type="email" [(ngModel)]="email" maxlength="40" autocomplete="off"
+                 class="w-full px-3 py-2 rounded-btn bg-surface border border-white/15 focus:border-primary/60 focus:outline-none text-sm text-white" />
+        </div>
+        <div>
+          <label for="u-name" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ADMIN.NAME' | translate }}</label>
+          <input id="u-name" name="name" [(ngModel)]="name" maxlength="30" autocomplete="off"
+                 class="w-full px-3 py-2 rounded-btn bg-surface border border-white/15 focus:border-primary/60 focus:outline-none text-sm text-white" />
+        </div>
+        <div>
+          <label for="u-surname" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ADMIN.SURNAME' | translate }}</label>
+          <input id="u-surname" name="surname" [(ngModel)]="surname" maxlength="40" autocomplete="off"
+                 class="w-full px-3 py-2 rounded-btn bg-surface border border-white/15 focus:border-primary/60 focus:outline-none text-sm text-white" />
+        </div>
+        <div>
+          <label for="u-pass" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ADMIN.PASSWORD' | translate }} *</label>
+          <div class="flex gap-2">
+            <input id="u-pass" name="password" [type]="showPassword() ? 'text' : 'password'" [(ngModel)]="password"
+                   maxlength="128" autocomplete="new-password"
+                   class="w-full px-3 py-2 rounded-btn bg-surface border border-white/15 focus:border-primary/60 focus:outline-none text-sm text-white" />
+            <button type="button" (click)="showPassword.set(!showPassword())"
+                    class="px-3 rounded-btn border border-white/15 text-xs text-slate-300 hover:text-white hover:border-primary/40 transition-colors">
+              {{ (showPassword() ? 'ADMIN.HIDE' : 'ADMIN.SHOW') | translate }}
+            </button>
+          </div>
+          <p class="mt-1 text-xs text-slate-500">{{ 'ADMIN.PASSWORD_HINT' | translate }}</p>
+        </div>
+        <div>
+          <label for="u-profile" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.COL_PROFILE' | translate }} *</label>
+          <select id="u-profile" name="profile" [(ngModel)]="profile"
+                  class="w-full px-3 py-2 rounded-btn bg-surface border border-white/15 focus:border-primary/60 focus:outline-none text-sm text-white">
+            @for (p of profiles; track p) {
+              <option [value]="p">{{ 'ADMIN.PROFILE.' + p | translate }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="sm:col-span-2 flex items-center justify-between gap-3">
+          <span class="text-sm" role="status">
+            @if (userError()) {
+              <span class="text-red-400" role="alert">{{ userError() | translate }}</span>
+            } @else if (userDone()) {
+              <span class="text-green-400">{{ 'ADMIN.USER_CREATED' | translate: { nick: userDone() } }}</span>
+            }
+          </span>
+          <button type="submit" [disabled]="!userValid || userBusy()"
+                  class="px-4 py-2 rounded-btn bg-primary hover:bg-primary-dark text-white text-sm font-semibold transition-colors disabled:opacity-40">
+            {{ (userBusy() ? 'ACCOUNTING.SAVING' : 'ADMIN.CREATE_USER') | translate }}
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Relationships -->
+    <div class="bg-surface-alt rounded-card border border-white/10 p-6">
+      <h2 class="text-xl font-semibold mb-1">{{ 'ADMIN.RELATIONSHIPS' | translate }}</h2>
+      <p class="text-sm text-slate-400 mb-4">{{ 'ADMIN.RELATIONSHIPS_HINT' | translate }}</p>
+
+      <form (ngSubmit)="createRelationship()" class="flex flex-wrap items-end gap-3 mb-4">
+        <div class="flex-1 min-w-[12rem]">
+          <label for="r-sup" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ADMIN.PROFILE.ACCOUNTANT' | translate }}</label>
+          <select id="r-sup" name="supervisor" [(ngModel)]="supervisorId"
+                  class="w-full px-3 py-2 rounded-btn bg-surface border border-white/15 focus:border-primary/60 focus:outline-none text-sm text-white">
+            <option [ngValue]="null">{{ 'ADMIN.SELECT' | translate }}</option>
+            @for (u of accountants(); track u.ID) { <option [ngValue]="u.ID">{{ u.NICK }}</option> }
+          </select>
+        </div>
+        <span class="pb-2 text-sm text-slate-400">{{ 'ADMIN.SUPERVISES' | translate }}</span>
+        <div class="flex-1 min-w-[12rem]">
+          <label for="r-cus" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ADMIN.PROFILE.CUSTOMER' | translate }}</label>
+          <select id="r-cus" name="customer" [(ngModel)]="customerId"
+                  class="w-full px-3 py-2 rounded-btn bg-surface border border-white/15 focus:border-primary/60 focus:outline-none text-sm text-white">
+            <option [ngValue]="null">{{ 'ADMIN.SELECT' | translate }}</option>
+            @for (u of customers(); track u.ID) { <option [ngValue]="u.ID">{{ u.NICK }}</option> }
+          </select>
+        </div>
+        <button type="submit" [disabled]="!supervisorId || !customerId || relBusy()"
+                class="px-4 py-2 rounded-btn bg-primary hover:bg-primary-dark text-white text-sm font-semibold transition-colors disabled:opacity-40">
+          {{ (relBusy() ? 'ACCOUNTING.SAVING' : 'ADMIN.CREATE_RELATIONSHIP') | translate }}
+        </button>
+      </form>
+      <p class="mb-4 text-sm" role="status">
+        @if (relError()) {
+          <span class="text-red-400" role="alert">{{ relError() | translate }}</span>
+        } @else if (relDone()) {
+          <span class="text-green-400">{{ 'ADMIN.RELATIONSHIP_CREATED' | translate }}</span>
+        }
+      </p>
+
+      <div class="rounded-card border border-white/10 overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <caption class="sr-only">{{ 'ADMIN.RELATIONSHIPS' | translate }}</caption>
+          <thead class="text-xs uppercase text-slate-400 border-b border-white/10">
+            <tr>
+              <th scope="col" class="px-4 py-3">{{ 'ADMIN.PROFILE.ACCOUNTANT' | translate }}</th>
+              <th scope="col" class="px-4 py-3">{{ 'ADMIN.SUPERVISES' | translate }}</th>
+              <th scope="col" class="px-4 py-3">{{ 'ADMIN.PROFILE.CUSTOMER' | translate }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of relationships(); track r.ID) {
+              <tr class="border-b border-white/5 last:border-0 even:bg-white/[0.045]">
+                <td class="px-4 py-3">{{ r.USER_1_NICK }}</td>
+                <td class="px-4 py-3 text-slate-500" aria-hidden="true">→</td>
+                <td class="px-4 py-3">{{ r.USER_2_NICK }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="3" class="px-4 py-6 text-center text-slate-500">{{ 'ADMIN.NO_RELATIONSHIPS' | translate }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</section>

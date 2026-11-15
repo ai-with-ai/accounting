@@ -1,0 +1,120 @@
+<section class="flex h-full flex-col rounded-btn border border-white/10 bg-surface p-4" [attr.aria-label]="'ACCOUNTING.CHECK.TITLE' | translate">
+  <h3 class="text-xs font-semibold uppercase text-slate-400 mb-2">{{ 'ACCOUNTING.CHECK.TITLE' | translate }}</h3>
+
+  <div class="flex flex-1 flex-col justify-center rounded-btn border-2 border-dashed px-4 py-5 text-center transition-colors"
+       [class.border-primary]="dragging()" [class.bg-primary/10]="dragging()" [class.border-white/20]="!dragging()"
+       (dragover)="onOver($event)" (dragleave)="onLeave($event)" (drop)="onDrop($event)">
+    @if (phase() === 'idle' || phase() === 'error') {
+      <p class="text-sm text-slate-300">{{ 'ACCOUNTING.CHECK.DROP' | translate }}</p>
+      <p class="mt-1 text-xs text-slate-500">{{ 'ACCOUNTING.CHECK.HINT' | translate }}</p>
+    } @else {
+      <p class="text-sm text-white truncate" [title]="fileName()">{{ fileName() }}</p>
+    }
+    <input #fileInput type="file" class="hidden" accept="application/pdf" (change)="onPicked($event)" />
+    <div class="mt-3 flex flex-wrap items-center justify-center gap-2">
+      <button type="button" (click)="fileInput.click()" [disabled]="phase() === 'reading'"
+              class="rounded-btn border border-primary/50 px-3 py-1.5 text-xs text-primary-light hover:bg-primary/10 transition-colors disabled:opacity-40">
+        {{ (phase() === 'idle' || phase() === 'error' ? 'ACCOUNTING.CHECK.BROWSE' : 'ACCOUNTING.CHECK.REPLACE') | translate }}
+      </button>
+      @if (phase() === 'loaded') {
+        <button type="button" (click)="reset()"
+                class="rounded-btn border border-red-400/40 px-3 py-1.5 text-xs text-red-400 hover:border-red-400 transition-colors">
+          {{ 'ACCOUNTING.CHECK.REMOVE' | translate }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (phase() === 'reading') {
+    <p class="mt-3 text-sm text-primary-light" role="status">{{ 'ACCOUNTING.CHECK.READING' | translate }}</p>
+  }
+  @if (phase() === 'error') {
+    <p class="mt-3 text-sm text-red-400" role="alert">{{ readError() | translate }}</p>
+  }
+
+  @if (phase() === 'loaded') {
+    @if (identity(); as id) {
+      @if (!id.ok) {
+        <p class="mt-3 rounded-btn border border-red-400/30 bg-red-400/5 p-3 text-sm text-red-300" role="alert">
+          {{ 'ACCOUNTING.CHECK.WRONG.' + id.problem | translate: { expected: model(), found: id.found ?? '', year: year(), period: quarter() + 'T' } }}
+        </p>
+      } @else {
+        <div class="mt-3 flex flex-wrap items-center gap-3">
+          <p class="text-sm text-green-400" role="status">
+            {{ 'ACCOUNTING.CHECK.MODEL_OK' | translate: { model: model(), year: year(), period: quarter() + 'T' } }}
+          </p>
+          @if (reliable()) {
+            <button type="button" (click)="validate()"
+                    class="rounded-btn bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark transition-colors">
+              {{ 'ACCOUNTING.CHECK.VALIDATE' | translate }}
+            </button>
+          }
+        </div>
+        @if (!reliable()) {
+          <div class="mt-3 rounded-btn border border-yellow-400/30 bg-yellow-400/5 p-3 text-sm text-yellow-300" role="alert">
+            <p>{{ 'ACCOUNTING.CHECK.UNRELIABLE' | translate }}</p>
+            <ul class="mt-1 list-disc pl-5 font-mono text-xs text-yellow-200/80">
+              @for (p of problems(); track p) { <li>{{ p }}</li> }
+            </ul>
+          </div>
+        }
+      }
+    }
+
+    @if (result(); as res) {
+      @if (res.ok) {
+        <p class="mt-3 rounded-btn border border-green-400/30 bg-green-400/5 p-3 text-sm text-green-300" role="status">
+          {{ 'ACCOUNTING.CHECK.ALL_OK' | translate: { n: res.checked } }}
+        </p>
+      } @else {
+        <div class="mt-3 rounded-btn border border-red-400/30 bg-red-400/5 p-3" role="alert">
+          <p class="text-sm font-semibold text-red-300">
+            {{ 'ACCOUNTING.CHECK.ISSUES' | translate: { n: res.issues.length, total: res.checked } }}
+          </p>
+          <ul class="mt-2 space-y-1.5 text-xs text-slate-200" [class.hidden]="!listedIssues().length">
+            @for (i of listedIssues(); track $index) {
+              <li class="flex flex-wrap items-baseline gap-x-2">
+                @switch (i.kind) {
+                  @case ('box') {
+                    <span class="font-mono text-slate-400">[{{ i.box }}]</span>
+                    <span>{{ boxLabel(i.box) | translate }}</span>
+                    <span class="font-mono text-slate-300">
+                      {{ 'ACCOUNTING.CHECK.EXPECTED' | translate }} {{ i.expected | number: '1.2-2' }} ·
+                      {{ 'ACCOUNTING.CHECK.FOUND' | translate }} {{ i.found | number: '1.2-2' }}
+                    </span>
+                    @if (i.fromInput) {
+                      <span class="text-yellow-300">{{ 'ACCOUNTING.CHECK.FROM_INPUT' | translate }}</span>
+                    }
+                  }
+                  @case ('nif') {
+                    <span>NIF</span>
+                    <span class="font-mono text-slate-300">{{ 'ACCOUNTING.CHECK.EXPECTED' | translate }} {{ i.expected }} · {{ 'ACCOUNTING.CHECK.FOUND' | translate }} {{ i.found }}</span>
+                  }
+                  @case ('operatorMissing') {
+                    <span>{{ 'ACCOUNTING.CHECK.OP_MISSING' | translate: { concept: ('ACCOUNTING.ENUM.CONCEPT.' + i.concept | translate), clave: i.clave } }}</span>
+                    <span class="font-mono text-slate-300">{{ i.base | number: '1.2-2' }}</span>
+                  }
+                  @case ('operatorExtra') {
+                    <span>{{ 'ACCOUNTING.CHECK.OP_EXTRA' | translate: { name: i.name, clave: i.clave } }}</span>
+                    <span class="font-mono text-slate-300">{{ i.base | number: '1.2-2' }}</span>
+                  }
+                  @case ('operatorBase') {
+                    <span>{{ 'ACCOUNTING.CHECK.OP_BASE' | translate: { name: i.name, clave: i.clave } }}</span>
+                    <span class="font-mono text-slate-300">
+                      {{ 'ACCOUNTING.CHECK.EXPECTED' | translate }} {{ i.expected | number: '1.2-2' }} ·
+                      {{ 'ACCOUNTING.CHECK.FOUND' | translate }} {{ i.found | number: '1.2-2' }}
+                    </span>
+                  }
+                  @case ('operatorField') {
+                    <span>{{ 'ACCOUNTING.CHECK.OP_FIELD.' + i.field | translate: { concept: ('ACCOUNTING.ENUM.CONCEPT.' + i.concept | translate) } }}</span>
+                    <span class="font-mono text-slate-300">{{ 'ACCOUNTING.CHECK.EXPECTED' | translate }} {{ i.expected }} · {{ 'ACCOUNTING.CHECK.FOUND' | translate }} {{ i.found }}</span>
+                  }
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
+    }
+  }
+</section>

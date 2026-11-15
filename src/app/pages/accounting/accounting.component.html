@@ -1,0 +1,2199 @@
+<section class="min-h-screen py-24 px-4 max-w-[1920px] mx-auto">
+  <div class="w-full">
+    <div class="mb-10">
+      <h1 class="flex items-center gap-4 text-4xl md:text-5xl font-bold mb-4">
+        <!-- Calculator: accounting -->
+        <svg class="shrink-0 w-10 h-10 md:w-12 md:h-12 text-primary-light" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <rect x="5" y="2.5" width="14" height="19" rx="2.5" stroke="currentColor" stroke-width="1.6"/>
+          <rect x="8" y="5.5" width="8" height="3.5" rx="1" stroke="currentColor" stroke-width="1.6"/>
+          <g fill="currentColor">
+            <circle cx="9" cy="13" r="1"/><circle cx="12" cy="13" r="1"/><circle cx="15" cy="13" r="1"/>
+            <circle cx="9" cy="16" r="1"/><circle cx="12" cy="16" r="1"/><circle cx="15" cy="16" r="1"/>
+            <circle cx="9" cy="19" r="1"/><circle cx="12" cy="19" r="1"/><circle cx="15" cy="19" r="1"/>
+          </g>
+        </svg>
+        <span>{{ 'ACCOUNTING.TITLE' | translate }}</span>
+      </h1>
+      @if (selectedUser(); as user) {
+        <nav aria-label="Breadcrumb">
+            <ol class="flex items-center gap-2 text-sm">
+              <li>
+                @if (canBrowseUsers) {
+                  <button type="button" (click)="closeInvoices()"
+                          class="text-primary-light hover:text-white hover:underline transition-colors">
+                    {{ 'ACCOUNTING.TITLE' | translate }}
+                  </button>
+                } @else {
+                  <span class="text-slate-400">{{ 'ACCOUNTING.TITLE' | translate }}</span>
+                }
+              </li>
+              <li aria-hidden="true" class="text-slate-500">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+                  <path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </li>
+              <li aria-current="page" class="text-white font-medium">{{ user.NICK }}</li>
+            </ol>
+        </nav>
+      } @else {
+        <p class="text-slate-400 text-lg">{{ 'ACCOUNTING.SUBTITLE' | translate }} {{ 'ACCOUNTING.SUBTITLE_HINT' | translate }}</p>
+      }
+    </div>
+
+    @if (loading()) {
+      <p class="text-slate-400">{{ 'ACCOUNTING.LOADING' | translate }}</p>
+    } @else if (error()) {
+      <p class="text-red-400" role="alert">{{ 'ACCOUNTING.ERROR' | translate }}</p>
+    } @else {
+      @if (!selectedUser()) {
+      <div class="bg-surface-alt rounded-card border border-white/10 overflow-x-auto" (scroll)="closeDropdown()">
+        <table class="w-full text-sm text-left">
+          <caption class="sr-only">{{ 'ACCOUNTING.TITLE' | translate }}</caption>
+          <thead class="text-xs uppercase text-slate-400 border-b border-white/10">
+            <tr>
+              <th scope="col" class="px-4 py-3">ID</th>
+              <th scope="col" class="px-4 py-3">{{ 'ACCOUNTING.COL_NICK' | translate }}</th>
+              <th scope="col" class="px-4 py-3">{{ 'ACCOUNTING.COL_EMAIL' | translate }}</th>
+              <th scope="col" class="px-4 py-3">{{ 'ACCOUNTING.COL_NAME' | translate }}</th>
+              <th scope="col" class="px-4 py-3">{{ 'ACCOUNTING.COL_PROFILE' | translate }}</th>
+              <th scope="col" class="px-4 py-3">{{ 'ACCOUNTING.COL_STATUS' | translate }}</th>
+              <th scope="col" class="px-4 py-3">{{ 'ACCOUNTING.COL_CREATED' | translate }}</th>
+              <th scope="col" class="px-4 py-3">{{ 'ACCOUNTING.COL_MODIFIED' | translate }}</th>
+              <th scope="col" class="px-4 py-3">{{ 'ACCOUNTING.COL_INVOICES' | translate }}</th>
+            </tr>
+            <tr class="normal-case">
+              @for (col of userColumns; track col.key) {
+                <th class="px-2 pb-3 font-normal">
+                  @if (col.enumGroup) {
+                    <ng-container *ngTemplateOutlet="enumFilter; context: { prefix: 'users', col: col }" />
+                  } @else {
+                    <input type="search"
+                           [value]="userFilters()[col.key] ?? ''"
+                           (input)="setUserFilter(col.key, $any($event.target).value)"
+                           [placeholder]="'ACCOUNTING.SEARCH_PLACEHOLDER' | translate"
+                           [attr.aria-label]="(col.labelKey | translate) + ': ' + ('ACCOUNTING.SEARCH_PLACEHOLDER' | translate)"
+                           class="w-full min-w-[5rem] px-2 py-1 rounded-btn bg-surface border border-white/15
+                                  focus:border-primary/60 focus:outline-none text-xs text-white placeholder:text-slate-600" />
+                  }
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (u of filteredUsers(); track u.ID) {
+              <tr class="border-b border-white/5 last:border-0 hover:bg-white/5 cursor-pointer"
+                  [class.bg-primary/10]="selectedUser()?.ID === u.ID"
+                  tabindex="0"
+                  [attr.aria-selected]="selectedUser()?.ID === u.ID"
+                  (click)="selectUser(u)"
+                  (keydown.enter)="selectUser(u)">
+                <td class="px-4 py-3 font-mono text-slate-400">{{ u.ID }}</td>
+                <td class="px-4 py-3 text-white font-medium">{{ u.NICK }}</td>
+                <td class="px-4 py-3">{{ u.EMAIL }}</td>
+                <td class="px-4 py-3">{{ u.NAME }} {{ u.SURNAME }}</td>
+                <td class="px-4 py-3">{{ u.PROFILE }}</td>
+                <td class="px-4 py-3">
+                  <span class="text-xs font-mono px-2 py-1 rounded"
+                        [class.bg-green-500/15]="u.STATUS === 'ACTIVE'"
+                        [class.text-green-400]="u.STATUS === 'ACTIVE'"
+                        [class.bg-red-500/15]="u.STATUS === 'INACTIVE'"
+                        [class.text-red-400]="u.STATUS === 'INACTIVE'"
+                        [class.bg-yellow-500/15]="u.STATUS === 'PENDING'"
+                        [class.text-yellow-400]="u.STATUS === 'PENDING'">
+                    {{ 'ACCOUNTING.ENUM.USER_STATUS.' + u.STATUS | translate }}
+                  </span>
+                </td>
+                <td class="px-4 py-3 whitespace-nowrap">{{ u.CREATED | date: 'yyyy-MM-dd HH:mm' }}</td>
+                <td class="px-4 py-3 whitespace-nowrap">{{ u.MODIFIED | date: 'yyyy-MM-dd HH:mm' }}</td>
+                <td class="px-4 py-3 font-mono text-right">{{ u.INVOICE_COUNT ?? 0 }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="9" class="px-4 py-6 text-center text-slate-400">{{ 'ACCOUNTING.EMPTY' | translate }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      }
+
+      @if (selectedUser(); as user) {
+        <div>
+              <!-- Tabs of the accounting area (Resumen / Informes are not offered). -->
+              <div #stickyTabs role="tablist" [attr.aria-label]="'ACCOUNTING.TITLE' | translate"
+                   class="sticky top-16 z-40 -mx-4 mb-2 flex flex-wrap items-center gap-2 border-b border-white/10 bg-surface px-4 pb-3 pt-2">
+                @for (t of tabs; track t.key) {
+                  <button type="button" role="tab" (click)="selectTab(t.key)" [attr.aria-selected]="tab() === t.key"
+                          class="inline-flex items-center gap-2 rounded-btn px-4 py-2 text-sm font-medium transition-colors"
+                          [class.bg-primary]="tab() === t.key" [class.text-white]="tab() === t.key"
+                          [class.shadow-lg]="tab() === t.key"
+                          [class.text-slate-300]="tab() !== t.key" [class.hover:bg-white/5]="tab() !== t.key">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      @switch (t.key) {
+                        @case ('invoices') {
+                          <path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21zM9 8h6M9 12h6M9 16h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        }
+                        @case ('tax') {
+                          <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                        }
+                        @default {
+                          <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                        }
+                      }
+                    </svg>
+                    {{ t.labelKey | translate }}
+                  </button>
+                }
+              </div>
+
+              @if (tab() === 'invoices') {
+              <h2 class="flex items-center gap-3 text-2xl font-bold mb-4">
+                <!-- Invoice / receipt -->
+                <svg class="shrink-0 w-8 h-8 text-primary-light" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21z" stroke="currentColor" stroke-width="1.6"
+                        stroke-linejoin="round"/>
+                  <path d="M9 8h6M9 12h6M9 16h3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+                </svg>
+                <span>
+                  {{ 'ACCOUNTING.INVOICES_OF' | translate }} <span class="text-primary-light">{{ user.NICK }}</span>
+                  <span class="text-slate-400 text-base font-normal">({{ filteredInvoices().length }})</span>
+                </span>
+              </h2>
+
+              @if (docError() && !editingInvoice()) {
+                <p class="mb-3 text-sm text-red-400" role="alert">{{ docError() | translate }}</p>
+              }
+
+            <!-- Always visible while scrolling: topic filter + summary tables (the table header sticks right below). -->
+            <div #stickyTop [style.top.px]="stickyBlockTop()" class="sticky z-30 -mx-4 px-4 pt-2 pb-3 bg-surface flex flex-col gap-4">
+              <div class="inline-flex self-start rounded-btn border border-white/20 overflow-hidden" role="group"
+                   [attr.aria-label]="'ACCOUNTING.COL_TOPIC' | translate">
+                @for (opt of topicOptions; track opt.value) {
+                  <button type="button"
+                          (click)="topicFilter.set(opt.value)"
+                          [attr.aria-pressed]="topicFilter() === opt.value"
+                          class="px-4 py-1.5 text-sm font-medium transition-colors border-r border-white/20 last:border-r-0"
+                          [class.bg-primary]="topicFilter() === opt.value"
+                          [class.text-white]="topicFilter() === opt.value"
+                          [class.text-slate-300]="topicFilter() !== opt.value"
+                          [class.hover:bg-white/5]="topicFilter() !== opt.value">
+                    {{ opt.labelKey | translate }}
+                  </button>
+                }
+              </div>
+
+            @if (yearSummary().years.length) {
+              <!-- "Histórico" accordion: collapsed by default, expands the summary tables. -->
+              <button type="button" (click)="summaryOpen.set(!summaryOpen())"
+                      [attr.aria-expanded]="summaryOpen()" aria-controls="year-summary"
+                      class="self-start inline-flex items-center gap-2 text-sm font-semibold text-slate-300 hover:text-white transition-colors">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+                     class="transition-transform" [class.rotate-90]="summaryOpen()">
+                  <path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                {{ 'ACCOUNTING.SUM_HISTORY' | translate }}
+              </button>
+            }
+            @if (summaryOpen() && yearSummary().years.length) {
+              <!-- Summary by year: one tinted panel per block (all / income / expenses / assets). Every panel renders the
+                   same rows, so they stay aligned when a year is expanded into quarters. -->
+              <div id="year-summary" class="flex w-full max-w-full items-start gap-3 overflow-x-auto" role="group"
+                   [attr.aria-label]="'ACCOUNTING.SUM_TITLE' | translate">
+                @for (p of summaryPanels; track p.kind) {
+                  <div class="flex-1 min-w-fit overflow-hidden rounded-2xl border" [attr.data-kind]="p.kind"
+                       [style.border-color]="'rgba(' + p.rgb + ', 0.35)'"
+                       [style.background]="'radial-gradient(ellipse 90% 75% at 50% 0%, rgba(' + p.rgb + ', 0.28), rgba(' + p.rgb + ', 0.07) 55%, rgba(15, 23, 42, 0) 90%)'">
+                    <table class="compact-table summary-table w-full text-sm whitespace-nowrap">
+                      <caption class="sr-only">{{ p.title | translate }}</caption>
+                      <thead>
+                        <tr class="h-11">
+                          <th [attr.colspan]="p.withYear ? 5 : 4" scope="colgroup" class="px-3 text-center uppercase" [class]="p.text">
+                            <span class="inline-flex items-center gap-2 text-sm font-bold">
+                              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                @switch (p.kind) {
+                                  @case ('INGRESO') {
+                                    <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" stroke="currentColor" stroke-width="1.8"
+                                          stroke-linecap="round" stroke-linejoin="round"/>
+                                  }
+                                  @case ('GASTO') {
+                                    <path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" stroke="currentColor" stroke-width="1.8"
+                                          stroke-linecap="round" stroke-linejoin="round"/>
+                                  }
+                                  @case ('ACTIVO') {
+                                    <path d="M12 3l9 5-9 5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5" stroke="currentColor" stroke-width="1.8"
+                                          stroke-linecap="round" stroke-linejoin="round"/>
+                                  }
+                                  @default {
+                                    <path d="M17 5H7l5.5 7L7 19h10" stroke="currentColor" stroke-width="1.8"
+                                          stroke-linecap="round" stroke-linejoin="round"/>
+                                  }
+                                }
+                              </svg>
+                              {{ p.title | translate }}
+                            </span>
+                          </th>
+                        </tr>
+                        <tr class="h-8 uppercase text-slate-300">
+                          @if (p.withYear) {
+                            <th scope="col" class="px-3 text-left font-semibold">{{ 'ACCOUNTING.SUM_YEAR' | translate }}</th>
+                          }
+                          <th scope="col" class="px-3 text-right font-semibold">{{ 'ACCOUNTING.SUM_COUNT' | translate }}</th>
+                          <th scope="col" class="px-3 text-right font-semibold">{{ 'ACCOUNTING.SUM_TOTAL' | translate }}</th>
+                          <th scope="col" class="px-3 text-right font-semibold">{{ 'ACCOUNTING.SUM_BASE' | translate }}</th>
+                          <th scope="col" class="px-3 text-right font-semibold">{{ 'ACCOUNTING.SUM_VAT' | translate }}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (y of yearSummary().years; track y.year) {
+                          <tr class="h-8 border-t border-white/5 hover:bg-white/5">
+                            @if (p.withYear) {
+                              <th scope="row" class="px-3 text-left font-mono text-white">
+                                <button type="button" (click)="toggleYear(y.year)"
+                                        [attr.aria-expanded]="expandedYears().includes(y.year)"
+                                        [attr.aria-label]="('ACCOUNTING.SUM_QUARTERS' | translate) + ' ' + y.year"
+                                        class="inline-flex items-center gap-1.5 hover:text-primary-light transition-colors">
+                                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+                                       class="transition-transform" [class.rotate-90]="expandedYears().includes(y.year)">
+                                    <path d="M9 6L15 12L9 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                                  </svg>
+                                  {{ y.year }}
+                                </button>
+                              </th>
+                            }
+                            <ng-container *ngTemplateOutlet="aggCells; context: { a: $any(y)[p.kind] }" />
+                          </tr>
+                          @if (expandedYears().includes(y.year)) {
+                            @for (q of y.quarters; track q.n) {
+                              <tr class="quarter-row h-8 border-t border-white/5 bg-white/[0.04] text-slate-300">
+                                @if (p.withYear) {
+                                  <th scope="row" class="pl-9 pr-3 text-left font-mono font-normal">T{{ q.n }}</th>
+                                }
+                                <ng-container *ngTemplateOutlet="aggCells; context: { a: $any(q)[p.kind] }" />
+                              </tr>
+                            }
+                          }
+                        }
+                      </tbody>
+                      <tfoot>
+                        <tr class="h-9 border-t border-white/15 font-semibold">
+                          @if (p.withYear) {
+                            <th scope="row" class="px-3 text-left uppercase text-slate-300">{{ 'ACCOUNTING.SUM_ALL' | translate }}</th>
+                          }
+                          <ng-container *ngTemplateOutlet="aggCells; context: { a: $any(yearSummary().sum)[p.kind] }" />
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                }
+              </div>
+            }
+            @if (!invoicesLoading() && !invoicesError()) {
+            <!-- Summary of the current selection (the invoices left by the filters): one card per type -->
+            <div id="selection-summary" class="flex flex-wrap gap-3" role="group" [attr.aria-label]="'ACCOUNTING.SEL_TITLE' | translate">
+              @for (p of summaryPanels.slice(1); track p.kind) {
+                @let s = $any(invoiceStats().by)[p.kind];
+                <div class="flex min-w-[15rem] flex-1 items-center gap-4 rounded-2xl border px-4 py-3" [attr.data-kind]="p.kind"
+                     [style.border-color]="'rgba(' + p.rgb + ', 0.4)'"
+                     [style.background]="'linear-gradient(135deg, rgba(' + p.rgb + ', 0.22), rgba(' + p.rgb + ', 0.06))'">
+                  <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-lg font-bold" [class]="p.text"
+                        [style.background]="'rgba(' + p.rgb + ', 0.25)'"
+                        [attr.title]="s.count + ' ' + ('ACCOUNTING.INVOICES_COUNT' | translate)"
+                        [attr.aria-label]="s.count + ' ' + ('ACCOUNTING.INVOICES_COUNT' | translate)">{{ s.count }}</span>
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold" [class]="p.text">{{ p.title | translate }}</p>
+                    <p class="text-4xl font-bold leading-tight text-white">{{ s.total | number: '1.2-2' }}</p>
+                    <p class="mt-1 text-base font-semibold text-slate-200 font-mono">
+                      <span class="font-sans text-sm font-normal text-slate-400">{{ 'ACCOUNTING.SUM_BASE' | translate }}</span> {{ s.base | number: '1.2-2' }}
+                      <span class="mx-1 text-slate-600" aria-hidden="true">·</span>
+                      <span class="font-sans text-sm font-normal text-slate-400">{{ 'ACCOUNTING.SUM_VAT' | translate }}</span> {{ s.vat | number: '1.2-2' }}
+                    </p>
+                  </div>
+                </div>
+              }
+            </div>
+            }
+          </div>
+
+          @if (invoicesLoading()) {
+            <p class="text-slate-400">{{ 'ACCOUNTING.LOADING' | translate }}</p>
+          } @else if (invoicesError()) {
+            <p class="text-red-400" role="alert">{{ 'ACCOUNTING.ERROR' | translate }}</p>
+          } @else {
+            <!-- overflow-x-clip (not auto): an auto/scroll overflow would make this box the sticky container of the header. -->
+            <div id="invoices-wrap" class="bg-surface-alt rounded-card border border-white/10 overflow-x-clip" (scroll)="closeDropdown()">
+              <table id="invoices-table" class="compact-table w-full text-sm text-left whitespace-nowrap">
+                <caption class="sr-only">{{ 'ACCOUNTING.INVOICES_OF' | translate }} {{ user.NICK }}</caption>
+                <thead class="sticky z-20 bg-surface-alt text-xs uppercase text-slate-400"
+                       [style.top.px]="stickyOffset()">
+                  <tr class="border-b border-white/10">
+                    <th [attr.colspan]="visibleColCount() || 1" class="px-4 py-3 text-left">
+                      <!-- invoice-toolbar: as wide as the visible card (not the table), so the icons on the right never get cut off -->
+                      <div class="invoice-toolbar flex items-center justify-between">
+                        <div class="flex items-center gap-4">
+                        <button type="button" (click)="newInvoice()"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn bg-primary hover:bg-primary-dark
+                                       text-white text-xs font-semibold normal-case transition-colors">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                          </svg>
+                          {{ 'ACCOUNTING.ADD_INVOICE' | translate }}
+                        </button>
+                        <span class="text-xs font-normal normal-case text-slate-300">
+                          <strong class="text-white">{{ invoiceStats().count }}</strong> {{ 'ACCOUNTING.INVOICES_COUNT' | translate }}
+                          <span class="mx-1 text-slate-600" aria-hidden="true">·</span>
+                          {{ 'ACCOUNTING.COL_TOTAL' | translate }}:
+                          <strong class="text-white">{{ invoiceStats().total | number: '1.2-2' }}</strong>
+                        </span>
+                        </div>
+                        <div class="flex items-center gap-1">
+                        <button type="button" (click)="downloadAttachments()"
+                                [disabled]="rowsWithFile().length === 0 || zipBusy()"
+                                [attr.aria-label]="'ACCOUNTING.DOWNLOAD_ATTACHMENTS' | translate: { n: rowsWithFile().length }"
+                                [title]="(zipBusy() ? 'ACCOUNTING.PREPARING_ZIP' : 'ACCOUNTING.DOWNLOAD_ATTACHMENTS') | translate: { n: rowsWithFile().length }"
+                                class="p-1.5 rounded-btn text-slate-400 hover:text-white hover:bg-white/10 transition-colors
+                                       disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400">
+                          <!-- Paperclip (the attachment icon used in the Document column) + download arrow -->
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"
+                               [class.animate-pulse]="zipBusy()">
+                            <path d="M15.5 8.5l-6.6 6.6a2.1 2.1 0 01-3-3l6.6-6.6a3.5 3.5 0 015 5l-6.9 6.9"
+                                  stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M19.5 14v7m0 0l-2.2-2.2m2.2 2.2l2.2-2.2" stroke="currentColor" stroke-width="1.75"
+                                  stroke-linecap="round" stroke-linejoin="round"/>
+                          </svg>
+                        </button>
+                        <button type="button" (click)="exportExcel()"
+                                [disabled]="filteredInvoices().length === 0 || visibleColCount() === 0"
+                                [attr.aria-label]="'ACCOUNTING.EXPORT_EXCEL' | translate"
+                                [title]="'ACCOUNTING.EXPORT_EXCEL' | translate"
+                                class="p-1.5 rounded-btn text-slate-400 hover:text-white hover:bg-white/10 transition-colors
+                                       disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" stroke="currentColor" stroke-width="1.75"
+                                  stroke-linecap="round" stroke-linejoin="round"/>
+                          </svg>
+                        </button>
+                        <button type="button" (click)="toggleColumnsMenu($event)"
+                                aria-haspopup="true" [attr.aria-expanded]="!!columnsMenu()"
+                                [attr.aria-label]="'ACCOUNTING.COLUMNS' | translate"
+                                [title]="'ACCOUNTING.COLUMNS' | translate"
+                                class="p-1.5 rounded-btn text-slate-400 hover:text-white hover:bg-white/10 transition-colors">
+                          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.75"/>
+                            <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"
+                                  stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                          </svg>
+                        </button>
+                        </div>
+                      </div>
+                    </th>
+                  </tr>
+                  <tr>
+                    @for (col of invoiceColumns; track col.key) {
+                      @if (isColVisible(col.key)) {
+                        <th scope="col" class="px-4 py-3" [class.text-right]="isNumericCol(col.key)"
+                            [class.col-id]="isNarrowCol(col.key)"
+                            [attr.aria-sort]="ariaSort(col.key)">
+                          <button type="button" (click)="toggleSort(col.key)"
+                                  class="group inline-flex items-center gap-1 uppercase transition-colors hover:text-white"
+                                  [class.text-white]="sort()?.key === col.key"
+                                  [attr.aria-label]="('ACCOUNTING.SORT_BY' | translate) + ' ' + (col.labelKey | translate)">
+                            {{ col.labelKey | translate }}
+                            <svg width="10" height="12" viewBox="0 0 10 14" fill="none" aria-hidden="true" class="shrink-0">
+                              <path d="M5 1L1.5 5.5h7z" fill="currentColor"
+                                    [class.opacity-100]="sort()?.key === col.key && sort()?.dir === 'asc'"
+                                    [class.opacity-25]="!(sort()?.key === col.key && sort()?.dir === 'asc')"
+                                    [class.group-hover:opacity-60]="sort()?.key !== col.key"/>
+                              <path d="M5 13L1.5 8.5h7z" fill="currentColor"
+                                    [class.opacity-100]="sort()?.key === col.key && sort()?.dir === 'desc'"
+                                    [class.opacity-25]="!(sort()?.key === col.key && sort()?.dir === 'desc')"
+                                    [class.group-hover:opacity-60]="sort()?.key !== col.key"/>
+                            </svg>
+                          </button>
+                        </th>
+                      }
+                    }
+                  </tr>
+                  <tr class="normal-case">
+                    @for (col of invoiceColumns; track col.key) {
+                      @if (isColVisible(col.key)) {
+                      <th class="px-2 pb-3 font-normal" [class.col-id]="isNarrowCol(col.key)" [class.col-doc]="col.key === 'document'">
+                        @if (col.enumGroup) {
+                          <ng-container *ngTemplateOutlet="enumFilter; context: { prefix: 'invoices', col: col }" />
+                        } @else if (col.key === 'date') {
+                          <button type="button" (click)="openCalendar($event)"
+                                  aria-haspopup="dialog" [attr.aria-expanded]="calendar() !== null"
+                                  [attr.aria-label]="col.labelKey | translate"
+                                  class="filter-btn w-full min-w-[5rem] flex items-center justify-between gap-2 px-2 py-1 rounded-btn
+                                         bg-surface border border-white/15 hover:border-primary/40 text-xs text-left text-white transition-colors"
+                                  [class.border-primary/60]="dateRange().from">
+                            <span class="truncate" [class.text-slate-500]="!dateRange().from">
+                              @if (!dateRange().from) { {{ 'ACCOUNTING.ALL' | translate }} }
+                              @else { {{ dateRange().from }} → {{ dateRange().to || '…' }} }
+                            </span>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0">
+                              <rect x="3.5" y="5" width="17" height="15" rx="2" stroke="currentColor" stroke-width="1.8"/>
+                              <path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                            </svg>
+                          </button>
+                        } @else {
+                          <input type="search"
+                                 [value]="invoiceFilters()[col.key] ?? ''"
+                                 (input)="setInvoiceFilter(col.key, $any($event.target).value)"
+                                 [placeholder]="'ACCOUNTING.SEARCH_PLACEHOLDER' | translate"
+                                 [attr.aria-label]="(col.labelKey | translate) + ': ' + ('ACCOUNTING.SEARCH_PLACEHOLDER' | translate)"
+                                 class="w-full min-w-[5rem] px-2 py-1 rounded-btn bg-surface border border-white/15
+                                        focus:border-primary/60 focus:outline-none text-xs text-white placeholder:text-slate-600" />
+                        }
+                      </th>
+                      }
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (inv of filteredInvoices(); track inv.ID) {
+                    <tr class="border-b border-white/5 last:border-0 even:bg-white/[0.045] hover:bg-white/10 cursor-pointer"
+                        tabindex="0"
+                        (click)="openInvoice(inv)"
+                        (keydown.enter)="openInvoice(inv)">
+                      @if (isColVisible('id')) {
+                      <td class="px-4 py-3 font-mono text-slate-400 col-id">{{ inv.ID }}</td>
+                      }
+                      @if (isColVisible('intern')) {
+                      @let kind = intKind(inv);
+                      <td class="px-4 py-3 col-id" [class.text-slate-500]="kind === 'NATIONAL'" [class.text-yellow-400]="kind === 'NULL'"
+                          [attr.title]="kind === 'NULL' ? ('ACCOUNTING.INT_NULL_HINT' | translate) : null">{{ 'ACCOUNTING.ENUM.INT_KIND.' + kind | translate }}</td>
+                      }
+                      @if (isColVisible('date')) {
+                      <td class="px-4 py-3">{{ inv.INVOICE_DATE }}</td>
+                      }
+                      @if (isColVisible('quarter')) {
+                      <td class="px-4 py-3 font-mono col-id">{{ inv.INVOICE_YEAR }} T{{ inv.INVOICE_QUARTER }}</td>
+                      }
+                      @if (isColVisible('topic')) {
+                      <td class="px-4 py-3">{{ 'ACCOUNTING.ENUM.TOPIC.' + inv.TOPIC | translate }}</td>
+                      }
+                      @if (isColVisible('card')) {
+                      <td class="px-4 py-3">{{ 'ACCOUNTING.ENUM.CARD.' + inv.CARD | translate }}</td>
+                      }
+                      @if (isColVisible('concept')) {
+                      <td class="px-4 py-3">{{ 'ACCOUNTING.ENUM.CONCEPT.' + inv.CONCEPT | translate }}</td>
+                      }
+                      @if (isColVisible('status')) {
+                      <td class="px-4 py-3">
+                        <!-- "En Auren" is highlighted like the ACTIVO type: same yellow badge -->
+                        <span [class.text-xs]="inv.STATUS === 'EN_AUREN'"
+                              [class.font-mono]="inv.STATUS === 'EN_AUREN'"
+                              [class.px-2]="inv.STATUS === 'EN_AUREN'"
+                              [class.py-1]="inv.STATUS === 'EN_AUREN'"
+                              [class.rounded]="inv.STATUS === 'EN_AUREN'"
+                              [class.bg-yellow-500/15]="inv.STATUS === 'EN_AUREN'"
+                              [class.text-yellow-400]="inv.STATUS === 'EN_AUREN'">
+                          {{ 'ACCOUNTING.ENUM.INVOICE_STATUS.' + inv.STATUS | translate }}
+                        </span>
+                      </td>
+                      }
+                      @if (isColVisible('document')) {
+                      <td class="px-4 py-3 doc-cell truncate" [title]="inv.DOCUMENT ?? ''">
+                        @if (inv.HAS_FILE) {
+                          <!-- Has a stored file: a link that opens it. Not a plain href because the API needs the auth header. -->
+                          <a href="#"
+                             (click)="viewDocument($event, inv)"
+                             (keydown.enter)="$event.stopPropagation()"
+                             class="text-white underline decoration-dotted underline-offset-2 hover:text-slate-300 transition-colors"
+                             [attr.aria-label]="('ACCOUNTING.VIEW' | translate) + ': ' + inv.DOCUMENT">
+                            <svg class="inline-block mr-1 -mt-0.5" width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                              <path d="M21 11.5l-8.6 8.6a5 5 0 01-7.07-7.07l8.6-8.6a3.33 3.33 0 014.71 4.71l-8.6 8.6a1.67 1.67 0 01-2.36-2.36l7.9-7.9"
+                                    stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                            </svg>{{ inv.DOCUMENT }}
+                          </a>
+                        } @else {
+                          <span class="text-slate-500">{{ inv.DOCUMENT }}</span>
+                        }
+                      </td>
+                      }
+                      @if (isColVisible('type')) {
+                      <td class="px-4 py-3">
+                        <span class="text-xs font-mono px-2 py-1 rounded"
+                              [class.bg-green-500/15]="inv.TYPE === 'INGRESO'"
+                              [class.text-green-400]="inv.TYPE === 'INGRESO'"
+                              [class.bg-red-500/15]="inv.TYPE === 'GASTO'"
+                              [class.text-red-400]="inv.TYPE === 'GASTO'"
+                              [class.bg-yellow-500/15]="inv.TYPE === 'ACTIVO'"
+                              [class.text-yellow-400]="inv.TYPE === 'ACTIVO'">
+                          {{ 'ACCOUNTING.ENUM.TYPE.' + inv.TYPE | translate }}
+                        </span>
+                      </td>
+                      }
+                      @if (isColVisible('total')) {
+                      <td class="px-4 py-3 text-right font-semibold">{{ inv.TOTAL_AMOUNT | number: '1.2-2' }}</td>
+                      }
+                      @if (isColVisible('vatRate')) {
+                      <td class="px-4 py-3 text-right col-id" [class.text-slate-500]="inv.VAT_RATE === 0">{{ inv.VAT_RATE }}%</td>
+                      }
+                      @if (isColVisible('vatAmt')) {
+                      <td class="px-4 py-3 text-right" [class.text-slate-500]="+inv.VAT_AMOUNT === 0 && !amountMismatch(inv, 'VAT_AMOUNT')"
+                          [class.text-yellow-300]="amountMismatch(inv, 'VAT_AMOUNT')"
+                          [attr.title]="amountMismatchHint(inv, 'VAT_AMOUNT')">{{ inv.VAT_AMOUNT | number: '1.2-2' }}</td>
+                      }
+                      @if (isColVisible('base')) {
+                      <td class="px-4 py-3 text-right" [class.text-yellow-300]="amountMismatch(inv, 'BASE_AMOUNT')"
+                          [attr.title]="amountMismatchHint(inv, 'BASE_AMOUNT')">{{ inv.BASE_AMOUNT | number: '1.2-2' }}</td>
+                      }
+                      @if (isColVisible('amort')) {
+                      <td class="px-4 py-3 text-right col-id">{{ inv.AMORT_PCT === null ? '' : inv.AMORT_PCT + '%' }}</td>
+                      }
+                      @if (isColVisible('comments')) {
+                      <td class="px-4 py-3 text-right">
+                        @if (inv.UNREAD_COUNT > 0) {
+                          <!-- Comments from others that this user has not read yet: speech-bubble icon, until the invoice is opened -->
+                          <span class="unread-comments inline-flex items-center justify-end gap-1.5 font-semibold text-white"
+                                [title]="'ACCOUNTING.UNREAD_COMMENTS' | translate: { n: inv.UNREAD_COUNT }"
+                                [attr.aria-label]="('ACCOUNTING.UNREAD_COMMENTS' | translate: { n: inv.UNREAD_COUNT }) + ' (' + inv.COMMENT_COUNT + ')'">
+                            <svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true" class="text-primary-light"
+                                 style="filter: drop-shadow(0 0 3px currentColor) drop-shadow(0 0 7px currentColor)">
+                              <path d="M5 4h14a2 2 0 012 2v9a2 2 0 01-2 2h-7l-4.5 3.5c-.5.4-1.5.1-1.5-.6V17H5a2 2 0 01-2-2V6a2 2 0 012-2z" fill="currentColor" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/>
+                              <text x="12" y="11" text-anchor="middle" dominant-baseline="central" font-size="9" font-weight="700"
+                                    fill="#0f172a" style="filter: none">{{ inv.COMMENT_COUNT }}</text>
+                            </svg>
+                            @if (inv.UNREAD_PREVIEW) {
+                              <span class="unread-preview text-xs font-normal text-slate-300">{{ inv.UNREAD_PREVIEW }}</span>
+                            }
+                          </span>
+                        } @else {
+                          <span [class.text-slate-500]="!inv.COMMENT_COUNT">{{ inv.COMMENT_COUNT }}</span>
+                        }
+                      </td>
+                      }
+                    </tr>
+                  } @empty {
+                    <tr><td [attr.colspan]="visibleColCount() || 1" class="px-4 py-6 text-center text-slate-400">{{ 'ACCOUNTING.EMPTY_INVOICES' | translate }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+              } @else if (tab() === 'tax') {
+                <!-- Tax forms (drafts computed from the user's invoices); each one opens its own modal. -->
+                <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  <button type="button" (click)="openVatReport()"
+                          class="group flex items-center gap-4 rounded-2xl border border-white/15 bg-surface-alt px-5 py-4 text-left
+                                 hover:border-primary/40 hover:bg-white/5 transition-colors">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary-light">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" stroke="currentColor" stroke-width="1.7"
+                              stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </span>
+                    <span class="text-base font-semibold text-white">{{ 'ACCOUNTING.VAT.OPEN' | translate }}</span>
+                  </button>
+                  <button type="button" (click)="openIrpfReport()"
+                          class="group flex items-center gap-4 rounded-2xl border border-white/15 bg-surface-alt px-5 py-4 text-left
+                                 hover:border-primary/40 hover:bg-white/5 transition-colors">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary-light">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" stroke="currentColor" stroke-width="1.7"
+                              stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </span>
+                    <span class="text-base font-semibold text-white">{{ 'ACCOUNTING.IRPF.OPEN' | translate }}</span>
+                  </button>
+                  <button type="button" (click)="openM349Report()"
+                          class="group flex items-center gap-4 rounded-2xl border border-white/15 bg-surface-alt px-5 py-4 text-left
+                                 hover:border-primary/40 hover:bg-white/5 transition-colors">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary-light">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" stroke="currentColor" stroke-width="1.7"
+                              stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </span>
+                    <span class="text-base font-semibold text-white">{{ 'ACCOUNTING.M349.OPEN' | translate }}</span>
+                  </button>
+                  <button type="button" (click)="openM390Report()"
+                          class="group flex items-center gap-4 rounded-2xl border border-white/15 bg-surface-alt px-5 py-4 text-left
+                                 hover:border-primary/40 hover:bg-white/5 transition-colors">
+                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary-light">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" stroke="currentColor" stroke-width="1.7"
+                              stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </span>
+                    <span class="text-base font-semibold text-white">{{ 'ACCOUNTING.M390.OPEN' | translate }}</span>
+                  </button>
+                </div>
+              } @else if (tab() === 'docs') {
+                @if (isAdmin) {
+                <!-- Drop documents: each one is matched to an invoice by its file name and attached to it. -->
+                <div class="max-w-3xl">
+                  <div class="rounded-2xl border-2 border-dashed px-6 py-12 text-center transition-colors"
+                       [class.border-primary]="docsOver()" [class.bg-primary/10]="docsOver()"
+                       [class.border-white/20]="!docsOver()" [class.bg-surface-alt]="!docsOver()"
+                       (dragover)="onDocsOver($event)" (dragleave)="onDocsLeave($event)" (drop)="onDocsDrop($event)">
+                    <svg class="mx-auto mb-3 text-primary-light" width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M12 16V4m0 0l-4 4m4-4l4 4M5 20h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <p class="text-lg font-semibold text-white">{{ 'ACCOUNTING.DOCS_DROP' | translate }}</p>
+                    <p class="mt-1 text-sm text-slate-400">{{ 'ACCOUNTING.DOCS_HINT' | translate }}</p>
+                    <input #docsInput type="file" multiple class="hidden" accept="application/pdf,image/png,image/jpeg,image/webp"
+                           (change)="onDocsPicked($event)" />
+                    <button type="button" (click)="docsInput.click()" [disabled]="docsBusy()"
+                            class="mt-5 rounded-btn bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-dark disabled:opacity-50">
+                      {{ 'ACCOUNTING.DOCS_BROWSE' | translate }}
+                    </button>
+                  </div>
+
+                  @if (docsProgress(); as pr) {
+                    <p class="mt-4 text-sm text-slate-300" role="status">
+                      {{ 'ACCOUNTING.DOCS_PROCESSING' | translate: { done: pr.done, total: pr.total } }}
+                    </p>
+                  }
+
+                  @if (docsResult(); as r) {
+                    <section class="mt-4 rounded-2xl border border-white/15 bg-surface-alt p-5" role="status" aria-live="polite">
+                      <h3 class="mb-3 text-base font-bold text-white">{{ 'ACCOUNTING.DOCS_SUMMARY' | translate }}</h3>
+                      <div class="flex flex-wrap gap-3">
+                        <div class="flex-1 min-w-[12rem] rounded-xl border border-green-500/40 bg-green-500/10 px-4 py-3">
+                          <p class="text-3xl font-bold text-green-400">{{ r.ok }}</p>
+                          <p class="text-sm text-slate-300">{{ 'ACCOUNTING.DOCS_OK' | translate }}</p>
+                        </div>
+                        <div class="flex-1 min-w-[12rem] rounded-xl border px-4 py-3"
+                             [class.border-red-500/40]="r.errors.length" [class.bg-red-500/10]="r.errors.length"
+                             [class.border-white/15]="!r.errors.length">
+                          <p class="text-3xl font-bold" [class.text-red-400]="r.errors.length" [class.text-slate-400]="!r.errors.length">{{ r.errors.length }}</p>
+                          <p class="text-sm text-slate-300">{{ 'ACCOUNTING.DOCS_FAILED' | translate }}</p>
+                        </div>
+                      </div>
+                      @if (r.errors.length) {
+                        <ul class="mt-4 space-y-1 text-sm">
+                          @for (e of r.errors; track $index) {
+                            <li class="flex flex-wrap gap-x-2">
+                              <span class="font-mono text-white">{{ e.name }}</span>
+                              <span class="text-red-300">— {{ e.reasonKey | translate }}</span>
+                            </li>
+                          }
+                        </ul>
+                      }
+                      <button type="button" (click)="clearDocsResult()" class="mt-4 text-sm text-slate-400 transition-colors hover:text-white">
+                        {{ 'ACCOUNTING.DOCS_CLOSE' | translate }}
+                      </button>
+                    </section>
+                  }
+                </div>
+                }
+
+                <!-- Folders and files stored for this user -->
+                <section class="mt-8 max-w-3xl" [attr.aria-label]="'ACCOUNTING.DOCS_TREE' | translate">
+                  <h3 class="mb-3 text-base font-bold text-white">{{ 'ACCOUNTING.DOCS_TREE' | translate }}</h3>
+                  @if (docTreeLoading() && !docFiles().length) {
+                    <p class="text-sm text-slate-400">{{ 'ACCOUNTING.LOADING' | translate }}</p>
+                  } @else if (docTreeError()) {
+                    <p class="text-sm text-red-400" role="alert">{{ 'ACCOUNTING.ERROR' | translate }}</p>
+                  } @else if (!docFiles().length) {
+                    <p class="text-sm text-slate-400">{{ 'ACCOUNTING.DOCS_TREE_EMPTY' | translate }}</p>
+                  } @else {
+                    <div class="rounded-2xl border border-white/10 bg-surface-alt p-3">
+                      <ng-container *ngTemplateOutlet="folderNode; context: { node: docTree(), depth: 0 }" />
+                    </div>
+                  }
+                </section>
+              } @else {
+                <p class="text-slate-400">{{ 'ACCOUNTING.TAB_SOON' | translate }}</p>
+              }
+        </div>
+      }
+    }
+  </div>
+</section>
+
+<!-- One folder of the documents tree: sub-folders (collapsible) and its files; recursive -->
+<ng-template #folderNode let-node="node" let-depth="depth">
+  <ul class="space-y-0.5" [class.ml-5]="depth > 0" [class.border-l]="depth > 0" [class.border-white/10]="depth > 0" [class.pl-3]="depth > 0">
+    @for (f of node.folders; track f.name) {
+      <li>
+        <details [open]="depth < 2">
+          <summary class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1 text-sm text-slate-200 hover:bg-white/5">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0 text-yellow-400">
+              <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            </svg>
+            <span class="font-medium">{{ f.name }}</span>
+            <span class="text-xs text-slate-500">({{ f.count }})</span>
+            <button type="button" (click)="downloadFolder(f, $event)" [disabled]="zipBusy()"
+                    class="-ml-1 rounded p-1 text-slate-400 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+                    [attr.aria-label]="'ACCOUNTING.DOWNLOAD_FOLDER' | translate: { name: f.name }"
+                    [title]="'ACCOUNTING.DOWNLOAD_FOLDER' | translate: { name: f.name }">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" [class.animate-pulse]="zipBusy()">
+                <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </summary>
+          <ng-container *ngTemplateOutlet="folderNode; context: { node: f, depth: depth + 1 }" />
+        </details>
+      </li>
+    }
+    @for (file of node.files; track file.id) {
+      <li class="ml-1">
+        <button type="button" (click)="openStoredFile(file.id)"
+                class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm text-slate-300 transition-colors hover:bg-white/5 hover:text-white">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0 text-primary-light">
+            <path d="M7 3h7l4 4v14H7zM14 3v4h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span class="min-w-0 flex-1 truncate font-mono" [title]="file.name">{{ file.name }}</span>
+          <span class="shrink-0 text-xs text-slate-500">{{ formatSize(file.size) }}</span>
+        </button>
+      </li>
+    }
+  </ul>
+</ng-template>
+
+<!-- Figure read from a validated tax document, next to the computed one; red when it differs -->
+<ng-template #docCell let-doc="doc" let-box="box" let-exp="exp" let-first="first">
+  <td class="py-1.5 text-right" [class.pl-4]="first" [class]="first ? 'relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15' : null" [class.text-red-400]="doc.mismatched.includes(box)"
+      [attr.title]="doc.mismatched.includes(box) ? (('ACCOUNTING.CHECK.EXPECTED' | translate) + ' ' + (exp | number: '1.2-2')) : null">{{ doc.found['' + box] ?? 0 | number: '1.2-2' }}</td>
+</ng-template>
+
+<!-- Chevron of a legend whose box can be expanded to list the invoices it is made of -->
+<ng-template #boxChevron let-model="model" let-box="box">
+  @if (boxInv(model, box).length) {
+    <button type="button" (click)="toggleBox(model, box); $event.stopPropagation()"
+            [attr.aria-expanded]="isBoxOpen(model, box)"
+            [attr.aria-label]="('ACCOUNTING.BOX_INVOICES.SHOW' | translate) + ' [' + box + ']'"
+            class="mr-1 inline-flex h-4 w-4 items-center justify-center rounded align-middle text-slate-400 hover:bg-white/10 hover:text-white">
+      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="transition-transform" [class.rotate-90]="isBoxOpen(model, box)">
+        <path d="M9 5l7 7-7 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+  }
+</ng-template>
+
+<!-- Accordion row under a legend: the invoices a box is calculated from, with the amounts used -->
+<ng-template #boxDetail let-model="model" let-box="box" let-span="span">
+  @if (isBoxOpen(model, box)) {
+    @let lines = boxInv(model, box);
+    @let key = boxAmountKey(model, box);
+    @let adjust = boxAdjust(model, box);
+    <tr class="bg-white/5">
+      <td [attr.colspan]="span" class="px-3 py-2 font-sans">
+        <div class="max-h-48 overflow-auto rounded-btn border border-white/10">
+          <table class="w-full whitespace-nowrap text-xs">
+            <thead class="sticky top-0 bg-surface-alt text-left uppercase text-slate-400">
+              <tr>
+                <th scope="col" class="px-3 py-1.5 font-semibold">{{ 'ACCOUNTING.INVOICE' | translate }} [{{ box }}]</th>
+                @if (model === '130') {
+                  <th scope="col" class="px-3 py-1.5 text-right font-semibold">{{ 'ACCOUNTING.BOX_INVOICES.COL_AMORT' | translate }}</th>
+                }
+                <th scope="col" class="px-3 py-1.5 text-right font-semibold">{{ (key === 'VAT_AMOUNT' ? 'ACCOUNTING.COL_VAT_AMOUNT' : 'ACCOUNTING.COL_BASE') | translate }}</th>
+              </tr>
+            </thead>
+            <tbody class="font-mono">
+              @for (l of lines; track l.inv.ID) {
+                <tr class="border-t border-white/5">
+                  <td class="max-w-[18rem] truncate px-3 py-1 font-sans text-slate-300" [title]="l.inv.INVOICE_DATE">{{ l.inv.DOCUMENT || ('#' + l.inv.ID) }}</td>
+                  @if (model === '130') {
+                    <td class="px-3 py-1 text-right text-slate-300">{{ l.inv.TYPE === 'ACTIVO' && l.inv.AMORT_PCT ? l.inv.AMORT_PCT + '%' : '' }}</td>
+                  }
+                  <td class="px-3 py-1 text-right" [class.text-red-300]="l.amount < 0"
+                      [attr.title]="l.inv.TYPE === 'ACTIVO' && l.inv.AMORT_PCT ? ('ACCOUNTING.COL_BASE' | translate) + ': ' + (l.inv.BASE_AMOUNT | number: '1.2-2') : null">{{ l.amount | number: '1.2-2' }}</td>
+                </tr>
+              }
+              @if (adjust !== 0) {
+                <!-- what the invoices above do not explain of the box: so the list always adds up to its value -->
+                <tr class="border-t border-white/5">
+                  <td class="px-3 py-1 font-sans italic text-slate-400">{{ (model === '130' ? 'ACCOUNTING.BOX_INVOICES.ADJUST_130' : 'ACCOUNTING.BOX_INVOICES.ADJUST') | translate }}</td>
+                  @if (model === '130') { <td></td> }
+                  <td class="px-3 py-1 text-right" [class.text-red-300]="adjust < 0">{{ adjust | number: '1.2-2' }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot class="font-mono font-semibold">
+              <tr class="border-t border-white/15">
+                <td class="px-3 py-1 font-sans text-slate-400">= [{{ box }}]</td>
+                @if (model === '130') { <td></td> }
+                <td class="px-3 py-1 text-right">{{ boxTotal(model, box) | number: '1.2-2' }}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </td>
+    </tr>
+  }
+</ng-template>
+
+<!-- Invoices behind a model (read-only): INT, document, type, total, VAT %, VAT €, base by default; more columns on request -->
+<ng-template #modelInvoices let-data="data">
+  @if (data.total) {
+    <section class="mt-6" [attr.aria-label]="'ACCOUNTING.MODEL_INVOICES.TITLE' | translate">
+      <!-- Height of the header + filters + 8 rows (about 40px + 33px + 36px + 8 x 29px): the other invoices scroll inside the table -->
+      <div class="max-h-[21.4rem] overflow-auto rounded-card border border-white/10 bg-surface-alt">
+        <table class="w-full whitespace-nowrap text-xs">
+          <thead class="sticky top-0 z-10 bg-surface-alt text-left uppercase text-slate-400">
+            <tr class="border-b border-white/10">
+              <th [attr.colspan]="visibleModelColCount()" class="px-3 py-2 text-left">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-sm font-semibold normal-case text-white">
+                    {{ 'ACCOUNTING.MODEL_INVOICES.TITLE' | translate }}
+                    <span class="ml-1 text-xs font-normal text-slate-400">({{ data.rows.length === data.total ? data.total : data.rows.length + ' / ' + data.total }})</span>
+                  </h3>
+                  <div class="flex items-center gap-1">
+                    <button type="button" (click)="downloadModelAttachments(data.rows)"
+                            [disabled]="modelRowsWithFile(data.rows).length === 0 || zipBusy()"
+                            [attr.aria-label]="'ACCOUNTING.DOWNLOAD_ATTACHMENTS' | translate: { n: modelRowsWithFile(data.rows).length }"
+                            [title]="(zipBusy() ? 'ACCOUNTING.PREPARING_ZIP' : 'ACCOUNTING.DOWNLOAD_ATTACHMENTS') | translate: { n: modelRowsWithFile(data.rows).length }"
+                            class="p-1.5 rounded-btn text-slate-400 hover:text-white hover:bg-white/10 transition-colors
+                                   disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true" [class.animate-pulse]="zipBusy()">
+                        <path d="M15.5 8.5l-6.6 6.6a2.1 2.1 0 01-3-3l6.6-6.6a3.5 3.5 0 015 5l-6.9 6.9"
+                              stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M19.5 14v7m0 0l-2.2-2.2m2.2 2.2l2.2-2.2" stroke="currentColor" stroke-width="1.75"
+                              stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </button>
+                    <button type="button" (click)="exportModelExcel(data.rows)"
+                            [disabled]="data.rows.length === 0 || visibleModelColCount() === 0"
+                            [attr.aria-label]="'ACCOUNTING.EXPORT_EXCEL' | translate"
+                            [title]="'ACCOUNTING.EXPORT_EXCEL' | translate"
+                            class="p-1.5 rounded-btn text-slate-400 hover:text-white hover:bg-white/10 transition-colors
+                                   disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" stroke="currentColor" stroke-width="1.75"
+                              stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </button>
+                    <button type="button" (click)="toggleModelColumnsMenu($event)"
+                            aria-haspopup="true" [attr.aria-expanded]="!!modelColumnsMenu()"
+                            [attr.aria-label]="'ACCOUNTING.COLUMNS' | translate"
+                            [title]="'ACCOUNTING.COLUMNS' | translate"
+                            class="p-1.5 rounded-btn text-slate-400 hover:text-white hover:bg-white/10 transition-colors">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.75"/>
+                        <path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"
+                              stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </th>
+            </tr>
+            <tr>
+              @for (c of modelColumns; track c.key) {
+                @if (isModelCol(c.key)) {
+                  <th scope="col" class="px-3 py-2 font-semibold" [class.text-right]="c.num" [attr.aria-sort]="modelAriaSort(c.key)">
+                    <button type="button" (click)="toggleModelSort(c.key)"
+                            class="group inline-flex items-center gap-1 uppercase transition-colors hover:text-white"
+                            [class.text-white]="modelSort()?.key === c.key"
+                            [attr.aria-label]="('ACCOUNTING.SORT_BY' | translate) + ' ' + (c.labelKey | translate)">
+                      {{ c.labelKey | translate }}
+                      <svg width="10" height="12" viewBox="0 0 10 14" fill="none" aria-hidden="true" class="shrink-0">
+                        <path d="M5 1L1.5 5.5h7z" fill="currentColor"
+                              [class.opacity-100]="modelSort()?.key === c.key && modelSort()?.dir === 'asc'"
+                              [class.opacity-25]="!(modelSort()?.key === c.key && modelSort()?.dir === 'asc')"/>
+                        <path d="M5 13L1.5 8.5h7z" fill="currentColor"
+                              [class.opacity-100]="modelSort()?.key === c.key && modelSort()?.dir === 'desc'"
+                              [class.opacity-25]="!(modelSort()?.key === c.key && modelSort()?.dir === 'desc')"/>
+                      </svg>
+                    </button>
+                  </th>
+                }
+              }
+            </tr>
+            <tr class="normal-case">
+              @for (c of modelColumns; track c.key) {
+                @if (isModelCol(c.key)) {
+                  <th class="px-2 pb-2 font-normal">
+                    <input type="search" [value]="modelFilters()[c.key] ?? ''"
+                           (input)="setModelFilter(c.key, $any($event.target).value)"
+                           [placeholder]="'ACCOUNTING.SEARCH_PLACEHOLDER' | translate"
+                           [attr.aria-label]="(c.labelKey | translate) + ': ' + ('ACCOUNTING.SEARCH_PLACEHOLDER' | translate)"
+                           class="w-full min-w-[4rem] rounded-btn border border-white/15 bg-surface-alt px-2 py-1 text-xs text-white
+                                  placeholder:text-slate-600 focus:border-primary/60 focus:outline-none" />
+                  </th>
+                }
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @if (data.rows.length === 0) {
+              <tr><td [attr.colspan]="visibleModelColCount()" class="px-3 py-4 text-center text-slate-400">{{ 'ACCOUNTING.EMPTY_INVOICES' | translate }}</td></tr>
+            }
+            @for (inv of data.rows; track inv.ID) {
+              <tr class="border-b border-white/5 last:border-0 even:bg-white/[0.045] hover:bg-white/10">
+                @for (c of modelColumns; track c.key) {
+                  @if (isModelCol(c.key)) {
+                    @switch (c.key) {
+                      @case ('id') { <td class="px-3 py-1.5 font-mono text-slate-400">{{ inv.ID }}</td> }
+                      @case ('date') { <td class="px-3 py-1.5">{{ inv.INVOICE_DATE }}</td> }
+                      @case ('quarter') { <td class="px-3 py-1.5 font-mono">{{ inv.INVOICE_YEAR }} T{{ inv.INVOICE_QUARTER }}</td> }
+                      @case ('concept') { <td class="px-3 py-1.5">{{ 'ACCOUNTING.ENUM.CONCEPT.' + inv.CONCEPT | translate }}</td> }
+                      @case ('int') {
+                        @let kind = intKind(inv);
+                        <td class="px-3 py-1.5" [class.text-slate-500]="kind === 'NATIONAL'" [class.text-yellow-400]="kind === 'NULL'">{{ 'ACCOUNTING.ENUM.INT_KIND.' + kind | translate }}</td>
+                      }
+                      @case ('document') { <td class="max-w-[16rem] truncate px-3 py-1.5" [title]="inv.DOCUMENT ?? ''">{{ inv.DOCUMENT }}</td> }
+                      @case ('type') {
+                        <td class="px-3 py-1.5">
+                          <span class="text-xs font-mono px-2 py-0.5 rounded"
+                                [class.bg-green-500/15]="inv.TYPE === 'INGRESO'"
+                                [class.text-green-400]="inv.TYPE === 'INGRESO'"
+                                [class.bg-red-500/15]="inv.TYPE === 'GASTO'"
+                                [class.text-red-400]="inv.TYPE === 'GASTO'"
+                                [class.bg-yellow-500/15]="inv.TYPE === 'ACTIVO'"
+                                [class.text-yellow-400]="inv.TYPE === 'ACTIVO'">
+                            {{ 'ACCOUNTING.ENUM.TYPE.' + inv.TYPE | translate }}
+                          </span>
+                        </td>
+                      }
+                      @case ('total') { <td class="px-3 py-1.5 text-right font-semibold">{{ inv.TOTAL_AMOUNT | number: '1.2-2' }}</td> }
+                      @case ('vatRate') { <td class="px-3 py-1.5 text-right" [class.text-slate-500]="inv.VAT_RATE === 0">{{ inv.VAT_RATE }}%</td> }
+                      @case ('vatAmt') { <td class="px-3 py-1.5 text-right" [class.text-slate-500]="+inv.VAT_AMOUNT === 0">{{ inv.VAT_AMOUNT | number: '1.2-2' }}</td> }
+                      @case ('base') { <td class="px-3 py-1.5 text-right">{{ inv.BASE_AMOUNT | number: '1.2-2' }}</td> }
+                    }
+                  }
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</ng-template>
+
+<!-- Eye button of the "Difference" header: shows / hides the column with the figures read from the document -->
+<ng-template #docToggle>
+  <button type="button" (click)="showDocValues.set(!showDocValues())"
+          [attr.aria-pressed]="showDocValues()"
+          [attr.aria-label]="(showDocValues() ? 'ACCOUNTING.CHECK.HIDE_DOC' : 'ACCOUNTING.CHECK.SHOW_DOC') | translate"
+          [title]="(showDocValues() ? 'ACCOUNTING.CHECK.HIDE_DOC' : 'ACCOUNTING.CHECK.SHOW_DOC') | translate"
+          class="rounded p-0.5 transition-colors hover:bg-white/10 hover:text-white"
+          [class.text-primary-light]="showDocValues()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+      <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/>
+      @if (!showDocValues()) { <path d="M4 20L20 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/> }
+    </svg>
+  </button>
+</ng-template>
+
+<!-- Difference between the figure read from the document and the computed one (document - invoices); red when not zero -->
+<ng-template #diffCell let-doc="doc" let-box="box" let-exp="exp" let-first="first">
+  @let dv = diffOf(doc.found, box, exp);
+  <td class="py-1.5 text-right" [class.pl-4]="first" [class]="first ? 'relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15' : null"
+      [class.text-red-400]="dv !== 0">@if (dv === 0) { <svg width="14" height="14" viewBox="0 0 24 24" fill="none" class="inline text-green-400" role="img" aria-label="0"><path d="M5 12.5l4.5 4.5L19 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg> } @else { {{ (dv > 0 ? '+' : '') + (dv | number: '1.2-2') }} }</td>
+</ng-template>
+
+<!-- Four summary cells (count, total, base, VAT) of one aggregate -->
+<ng-template #aggCells let-a="a">
+  <td class="px-3 text-right">{{ a.count }}</td>
+  <td class="px-3 text-right" [class.text-slate-500]="a.total === 0">{{ a.total | number: '1.2-2' }}</td>
+  <td class="px-3 text-right" [class.text-slate-500]="a.base === 0">{{ a.base | number: '1.2-2' }}</td>
+  <td class="px-3 text-right" [class.text-slate-500]="a.vat === 0">{{ a.vat | number: '1.2-2' }}</td>
+</ng-template>
+
+<!-- Multiselect trigger shared by both tables -->
+<ng-template #enumFilter let-prefix="prefix" let-col="col">
+  @let sel = enumSelected(prefix, col.key);
+  <button type="button"
+          (click)="toggleDropdown($event, prefix, col)"
+          aria-haspopup="listbox"
+          [attr.aria-expanded]="openDropdown()?.prefix === prefix && openDropdown()?.col?.key === col.key"
+          [attr.aria-label]="col.labelKey | translate"
+          class="filter-btn w-full min-w-[5rem] flex items-center justify-between gap-2 px-2 py-1 rounded-btn
+                 bg-surface border border-white/15 hover:border-primary/40 text-xs text-left text-white transition-colors"
+          [class.border-primary/60]="sel.length > 0">
+    <span class="truncate" [class.text-slate-500]="sel.length === 0">
+      @if (sel.length === 0) {
+        {{ 'ACCOUNTING.ALL' | translate }}
+      } @else if (sel.length === 1) {
+        {{ 'ACCOUNTING.ENUM.' + col.enumGroup + '.' + sel[0] | translate }}
+      } @else {
+        {{ sel.length }} {{ 'ACCOUNTING.SELECTED' | translate }}
+      }
+    </span>
+    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0">
+      <path d="M6 9L12 15L18 9" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </button>
+</ng-template>
+
+<!-- Modelo 303 draft: VAT of one quarter computed from the invoices, downloadable as a PDF -->
+@if (vatReport(); as period) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" (click)="vatReport.set(null)">
+    <div class="w-full max-w-6xl max-h-[90vh] overflow-auto rounded-card bg-surface-alt border border-white/15 shadow-2xl"
+         role="dialog" aria-modal="true" aria-labelledby="vat-modal-title" (click)="$event.stopPropagation()">
+      <div class="px-6 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="vat-modal-title" class="text-xl font-bold">{{ 'ACCOUNTING.VAT.TITLE' | translate }}</h2>
+        <div class="flex items-center gap-2">
+          <label class="sr-only" for="vat-year">{{ 'ACCOUNTING.SUM_YEAR' | translate }}</label>
+          <select id="vat-year" [value]="period.year" (change)="setVatPeriod(+$any($event.target).value, period.quarter)"
+                  class="px-2 py-1 rounded-btn bg-surface border border-white/20 text-sm text-white">
+            @for (y of vatYears(); track y) {
+              <option [value]="y" [selected]="y === period.year">{{ y }}</option>
+            }
+          </select>
+          <div class="inline-flex rounded-btn border border-white/20 overflow-hidden" role="group"
+               [attr.aria-label]="'ACCOUNTING.COL_QUARTER' | translate">
+            @for (q of [1, 2, 3, 4]; track q) {
+              <button type="button" (click)="setVatPeriod(period.year, q)" [attr.aria-pressed]="period.quarter === q"
+                      class="px-3 py-1 text-sm transition-colors border-r border-white/20 last:border-r-0"
+                      [class.bg-primary]="period.quarter === q" [class.text-white]="period.quarter === q"
+                      [class.text-slate-300]="period.quarter !== q">T{{ q }}</button>
+            }
+          </div>
+        </div>
+      </div>
+
+      @if (vatData(); as d) {
+        <div class="px-6 py-5 space-y-5 text-sm">
+          <p class="text-xs text-slate-400">
+            {{ 'ACCOUNTING.VAT.SCOPE' | translate: { n: d.count, topic: topicFilter() === 'ALL' ? ('ACCOUNTING.ALL' | translate) : ('ACCOUNTING.ENUM.TOPIC.' + topicFilter() | translate) } }}
+          </p>
+
+          <div class="grid sm:grid-cols-3 items-end gap-3">
+            <div>
+              <label for="vat-nif" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.VAT.NIF' | translate }}</label>
+              <input id="vat-nif" type="text" maxlength="15" [value]="vatNif()" (input)="setVatNif($any($event.target).value)"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white font-mono" />
+            </div>
+            <div>
+              <label for="vat-name" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.VAT.NAME' | translate }}</label>
+              <input id="vat-name" type="text" maxlength="120" [value]="vatName()" (input)="vatName.set($any($event.target).value.toUpperCase())"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white" />
+            </div>
+            <div>
+              <label for="vat-carry" class="block text-xs uppercase text-slate-400 mb-1">[110] {{ 'ACCOUNTING.VAT.CARRY' | translate }}</label>
+              <input id="vat-carry" appDecimal [decimalValue]="vatCarry()"
+                     (decimalChange)="vatCarry.set($event)"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white" />
+            </div>
+          </div>
+
+          @let doc = vatCheck();
+          <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div>
+              @if (d.count === 0) {
+                <p class="text-slate-400">{{ 'ACCOUNTING.VAT.EMPTY' | translate }}</p>
+              } @else {
+              <table class="w-full">
+                <thead class="text-xs uppercase text-slate-400">
+                  @if (doc) {
+                    <tr>
+                      <th></th>
+                      <th scope="colgroup" colspan="2" class="text-center font-semibold pb-1">{{ 'ACCOUNTING.VAT.COL_INVOICES' | translate }}</th>
+                      <th scope="colgroup" colspan="2" class="text-center font-semibold pb-1 pl-4 relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15"><span class="inline-flex items-center gap-1.5">{{ 'ACCOUNTING.CHECK.DIFFERENCE' | translate }} <ng-container *ngTemplateOutlet="docToggle" /></span></th>
+                      @if (showDocValues()) {
+                        <th scope="colgroup" colspan="2" class="text-center font-semibold pb-1 pl-4 relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15">{{ 'ACCOUNTING.VAT.COL_DOCUMENT' | translate }}</th>
+                      }
+                    </tr>
+                  }
+                  <tr>
+                    <th scope="col" class="text-left font-semibold pb-2"></th>
+                    <th scope="col" class="text-right font-semibold pb-2">{{ 'ACCOUNTING.SUM_BASE' | translate }}</th>
+                    <th scope="col" class="text-right font-semibold pb-2">{{ 'ACCOUNTING.VAT.QUOTA' | translate }}</th>
+                    @if (doc) {
+                      <th scope="col" class="text-right font-semibold pb-2 pl-4 relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15">{{ 'ACCOUNTING.SUM_BASE' | translate }}</th>
+                      <th scope="col" class="text-right font-semibold pb-2">{{ 'ACCOUNTING.VAT.QUOTA' | translate }}</th>
+                      @if (showDocValues()) {
+                        <th scope="col" class="text-right font-semibold pb-2 pl-4 relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15">{{ 'ACCOUNTING.SUM_BASE' | translate }}</th>
+                        <th scope="col" class="text-right font-semibold pb-2">{{ 'ACCOUNTING.VAT.QUOTA' | translate }}</th>
+                      }
+                    }
+                  </tr>
+                </thead>
+                <tbody class="font-mono">
+                  <tr><th scope="rowgroup" [attr.colspan]="doc ? (showDocValues() ? 7 : 5) : 3" class="text-left font-sans text-xs uppercase text-green-400 pt-2 pb-1">{{ 'ACCOUNTING.VAT.ACCRUED' | translate }}</th></tr>
+                  @for (r of [[4, 1, 3], [5, 153, 155], [10, 4, 6], [21, 7, 9]]; track r[0]) {
+                    @if (d.b[r[1]] || d.b[r[2]] || doc?.found?.['' + r[1]] || doc?.found?.['' + r[2]]) {
+                      <tr class="border-t border-white/5">
+                        <td class="py-1.5 font-sans text-slate-300" [class.cursor-pointer]="boxInv('303', $any(r[1])).length" (click)="toggleBox('303', $any(r[1]))"><ng-container *ngTemplateOutlet="boxChevron; context: { model: '303', box: $any(r[1]) }" />{{ 'ACCOUNTING.VAT.RATE_LINE' | translate: { rate: r[0] } }} <span class="text-slate-500">[{{ r[1] }}] [{{ r[2] }}]</span></td>
+                        <td class="py-1.5 text-right">{{ d.b[r[1]] | number: '1.2-2' }}</td>
+                        <td class="py-1.5 text-right">{{ d.b[r[2]] | number: '1.2-2' }}</td>
+                        @if (doc) { <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: r[1], exp: d.b[r[1]], first: true }" /> }
+                        @if (doc) { <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: r[2], exp: d.b[r[2]], first: false }" /> }
+                        @if (doc && showDocValues()) { <ng-container *ngTemplateOutlet="docCell; context: { doc: doc, box: r[1], exp: d.b[r[1]], first: true }" /> }
+                        @if (doc && showDocValues()) { <ng-container *ngTemplateOutlet="docCell; context: { doc: doc, box: r[2], exp: d.b[r[2]], first: false }" /> }
+                      </tr>
+                      <ng-container *ngTemplateOutlet="boxDetail; context: { model: '303', box: $any(r[1]), span: doc ? (showDocValues() ? 7 : 5) : 3 }" />
+                    }
+                  }
+                  <tr class="border-t border-white/5">
+                    <td class="py-1.5 font-sans text-slate-300" [class.cursor-pointer]="boxInv('303', 10).length" (click)="toggleBox('303', 10)"><ng-container *ngTemplateOutlet="boxChevron; context: { model: '303', box: 10 }" /><span class="text-slate-500">[10] [11]</span> {{ 'ACCOUNTING.VAT.INTRA_ACQ' | translate }} <span class="ml-2 font-mono text-[11px] font-normal text-slate-500">= {{ f303[10] + ' · ' + f303[11] }}</span></td>
+                    <td class="py-1.5 text-right">{{ d.b[10] | number: '1.2-2' }}</td>
+                    <td class="py-1.5 text-right">{{ d.b[11] | number: '1.2-2' }}</td>
+                    @if (doc) { <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: 10, exp: d.b[10], first: true }" /> }
+                    @if (doc) { <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: 11, exp: d.b[11], first: false }" /> }
+                    @if (doc && showDocValues()) { <ng-container *ngTemplateOutlet="docCell; context: { doc: doc, box: 10, exp: d.b[10], first: true }" /> }
+                    @if (doc && showDocValues()) { <ng-container *ngTemplateOutlet="docCell; context: { doc: doc, box: 11, exp: d.b[11], first: false }" /> }
+                  </tr>
+                  <ng-container *ngTemplateOutlet="boxDetail; context: { model: '303', box: 10, span: doc ? (showDocValues() ? 7 : 5) : 3 }" />
+                  <tr class="border-t border-white/15 font-semibold">
+                    <td class="py-1.5 font-sans" [class.cursor-pointer]="boxInv('303', 27).length" (click)="toggleBox('303', 27)"><ng-container *ngTemplateOutlet="boxChevron; context: { model: '303', box: 27 }" /><span class="text-slate-500 font-normal">[27]</span> {{ 'ACCOUNTING.VAT.TOTAL_ACCRUED' | translate }} <span class="ml-2 font-mono text-[11px] font-normal text-slate-500">= {{ f303[27] }}</span></td>
+                    <td></td>
+                    <td class="py-1.5 text-right">{{ d.b[27] | number: '1.2-2' }}</td>
+                    @if (doc) { <td class="relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15"></td> }
+                    @if (doc) { <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: 27, exp: d.b[27], first: false }" /> }
+                    @if (doc && showDocValues()) { <td class="relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15"></td> }
+                    @if (doc && showDocValues()) { <ng-container *ngTemplateOutlet="docCell; context: { doc: doc, box: 27, exp: d.b[27], first: false }" /> }
+                  </tr>
+                  <ng-container *ngTemplateOutlet="boxDetail; context: { model: '303', box: 27, span: doc ? (showDocValues() ? 7 : 5) : 3 }" />
+
+                  <tr><th scope="rowgroup" [attr.colspan]="doc ? (showDocValues() ? 7 : 5) : 3" class="text-left font-sans text-xs uppercase text-red-400 pt-5 pb-1">{{ 'ACCOUNTING.VAT.DEDUCTIBLE' | translate }}</th></tr>
+                  @for (r of [['CURRENT', 28, 29], ['INVESTMENT', 30, 31], ['INTRA_CURRENT', 36, 37], ['INTRA_INVESTMENT', 38, 39]]; track r[0]) {
+                    <tr class="border-t border-white/5">
+                      <td class="py-1.5 font-sans text-slate-300" [class.cursor-pointer]="boxInv('303', $any(r[1])).length" (click)="toggleBox('303', $any(r[1]))"><ng-container *ngTemplateOutlet="boxChevron; context: { model: '303', box: $any(r[1]) }" /><span class="text-slate-500">[{{ r[1] }}] [{{ r[2] }}]</span> {{ 'ACCOUNTING.VAT.' + r[0] | translate }}</td>
+                      <td class="py-1.5 text-right">{{ d.b[$any(r[1])] | number: '1.2-2' }}</td>
+                      <td class="py-1.5 text-right">{{ d.b[$any(r[2])] | number: '1.2-2' }}</td>
+                      @if (doc) { <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: r[1], exp: d.b[$any(r[1])], first: true }" /> }
+                      @if (doc) { <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: r[2], exp: d.b[$any(r[2])], first: false }" /> }
+                      @if (doc && showDocValues()) { <ng-container *ngTemplateOutlet="docCell; context: { doc: doc, box: r[1], exp: d.b[$any(r[1])], first: true }" /> }
+                      @if (doc && showDocValues()) { <ng-container *ngTemplateOutlet="docCell; context: { doc: doc, box: r[2], exp: d.b[$any(r[2])], first: false }" /> }
+                    </tr>
+                    <ng-container *ngTemplateOutlet="boxDetail; context: { model: '303', box: $any(r[1]), span: doc ? (showDocValues() ? 7 : 5) : 3 }" />
+                  }
+                  <tr class="border-t border-white/15 font-semibold">
+                    <td class="py-1.5 font-sans" [class.cursor-pointer]="boxInv('303', 45).length" (click)="toggleBox('303', 45)"><ng-container *ngTemplateOutlet="boxChevron; context: { model: '303', box: 45 }" /><span class="text-slate-500 font-normal">[45]</span> {{ 'ACCOUNTING.VAT.TOTAL_DEDUCTIBLE' | translate }} <span class="ml-2 font-mono text-[11px] font-normal text-slate-500">= {{ f303[45] }}</span></td>
+                    <td></td>
+                    <td class="py-1.5 text-right">{{ d.b[45] | number: '1.2-2' }}</td>
+                    @if (doc) { <td class="relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15"></td> }
+                    @if (doc) { <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: 45, exp: d.b[45], first: false }" /> }
+                    @if (doc && showDocValues()) { <td class="relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15"></td> }
+                    @if (doc && showDocValues()) { <ng-container *ngTemplateOutlet="docCell; context: { doc: doc, box: 45, exp: d.b[45], first: false }" /> }
+                  </tr>
+                  <ng-container *ngTemplateOutlet="boxDetail; context: { model: '303', box: 45, span: doc ? (showDocValues() ? 7 : 5) : 3 }" />
+
+                  @if (d.b[59] || doc?.found?.['59']) {
+                    <tr><th scope="rowgroup" [attr.colspan]="doc ? (showDocValues() ? 7 : 5) : 3" class="text-left font-sans text-xs uppercase text-slate-400 pt-5 pb-1">{{ 'ACCOUNTING.VAT.OTHER' | translate }}</th></tr>
+                    <tr class="border-t border-white/5">
+                      <td class="py-1.5 font-sans text-slate-300" [class.cursor-pointer]="boxInv('303', 59).length" (click)="toggleBox('303', 59)"><ng-container *ngTemplateOutlet="boxChevron; context: { model: '303', box: 59 }" /><span class="text-slate-500">[59]</span> {{ 'ACCOUNTING.VAT.INTRA_SUPPLY' | translate }}</td>
+                      <td class="py-1.5 text-right">{{ d.b[59] | number: '1.2-2' }}</td>
+                      <td></td>
+                      @if (doc) { <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: 59, exp: d.b[59], first: true }" /> }
+                      @if (doc) { <td></td> }
+                      @if (doc && showDocValues()) { <ng-container *ngTemplateOutlet="docCell; context: { doc: doc, box: 59, exp: d.b[59], first: true }" /> }
+                      @if (doc && showDocValues()) { <td></td> }
+                    </tr>
+                    <ng-container *ngTemplateOutlet="boxDetail; context: { model: '303', box: 59, span: doc ? (showDocValues() ? 7 : 5) : 3 }" />
+                  }
+                </tbody>
+                <tfoot class="font-mono">
+                  <tr class="border-t-2 border-white/20 font-bold">
+                    <td class="pt-3 font-sans" [class.cursor-pointer]="boxInv('303', 46).length" (click)="toggleBox('303', 46)"><ng-container *ngTemplateOutlet="boxChevron; context: { model: '303', box: 46 }" /><span class="text-slate-500 font-normal text-sm">[46]</span> {{ 'ACCOUNTING.VAT.GENERAL_RESULT' | translate }} <span class="ml-2 font-mono text-[11px] font-normal text-slate-500">= {{ f303[46] }}</span></td>
+                    <td></td>
+                    <td class="pt-3 text-right">{{ d.b[46] | number: '1.2-2' }}</td>
+                    @if (doc) { <td class="relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15"></td> }
+                    @if (doc) { <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: 46, exp: d.b[46], first: false }" /> }
+                    @if (doc && showDocValues()) { <td class="relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15"></td> }
+                    @if (doc && showDocValues()) { <ng-container *ngTemplateOutlet="docCell; context: { doc: doc, box: 46, exp: d.b[46], first: false }" /> }
+                  </tr>
+                  <ng-container *ngTemplateOutlet="boxDetail; context: { model: '303', box: 46, span: doc ? (showDocValues() ? 7 : 5) : 3 }" />
+                  @if (d.b[110] > 0 || doc?.found?.['78']) {
+                    <tr class="text-slate-300">
+                      <td class="py-1 font-sans"><span class="text-slate-500">[78]</span> {{ 'ACCOUNTING.VAT.CARRY_APPLIED' | translate }}</td>
+                      <td></td>
+                      <td class="py-1 text-right">{{ d.b[78] | number: '1.2-2' }}</td>
+                      @if (doc) { <td class="relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15"></td> }
+                      @if (doc) { <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: 78, exp: d.b[78], first: false }" /> }
+                      @if (doc && showDocValues()) { <td class="relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15"></td> }
+                      @if (doc && showDocValues()) { <ng-container *ngTemplateOutlet="docCell; context: { doc: doc, box: 78, exp: d.b[78], first: false }" /> }
+                    </tr>
+                  }
+                  <tr class="border-t border-white/15 text-base font-bold">
+                    <td class="pt-2 font-sans" [class.cursor-pointer]="boxInv('303', 71).length" (click)="toggleBox('303', 71)"><ng-container *ngTemplateOutlet="boxChevron; context: { model: '303', box: 71 }" />
+                      <span class="text-slate-500 font-normal text-sm">[71]</span> {{ 'ACCOUNTING.VAT.RESULT' | translate }}
+                      <span class="ml-2 font-mono text-[11px] font-normal text-slate-500">= {{ f303[71] }}</span>
+                      <span class="ml-2 text-xs font-semibold uppercase"
+                            [class.text-red-400]="d.b[71] > 0" [class.text-green-400]="d.b[71] < 0" [class.text-slate-400]="d.b[71] === 0">
+                        {{ (d.b[71] > 0 ? 'ACCOUNTING.VAT.TO_PAY' : d.b[71] < 0 ? 'ACCOUNTING.VAT.TO_OFFSET' : 'ACCOUNTING.VAT.ZERO') | translate }}
+                      </span>
+                    </td>
+                    <td></td>
+                    <td class="pt-2 text-right">{{ d.b[71] | number: '1.2-2' }}</td>
+                    @if (doc) { <td class="relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15"></td> }
+                    @if (doc) { <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: 71, exp: d.b[71], first: false }" /> }
+                    @if (doc && showDocValues()) { <td class="relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15"></td> }
+                    @if (doc && showDocValues()) { <ng-container *ngTemplateOutlet="docCell; context: { doc: doc, box: 71, exp: d.b[71], first: false }" /> }
+                  </tr>
+                  <ng-container *ngTemplateOutlet="boxDetail; context: { model: '303', box: 71, span: doc ? (showDocValues() ? 7 : 5) : 3 }" />
+                </tfoot>
+              </table>
+              }
+              <ng-container *ngTemplateOutlet="modelInvoices; context: { data: vatInvoices() }" />
+            </div>
+            @if (vatExpected(); as exp) {
+              <aside>
+                <app-tax-check model="303" [year]="period.year" [quarter]="period.quarter" [expected]="exp"
+                               [tableBoxes]="vatTableBoxes" (figures)="vatCheck.set($event)" />
+              </aside>
+            }
+          </div>
+          @if (d.count > 0 && d.warnings.length) {
+            <div class="rounded-btn border border-yellow-400/30 bg-yellow-400/5 p-3">
+              <p class="text-xs font-semibold uppercase text-yellow-400 mb-2">{{ 'ACCOUNTING.VAT.WARNINGS' | translate }} ({{ d.warnings.length }})</p>
+              <ul class="max-h-48 overflow-auto space-y-1 text-xs text-slate-300">
+                @for (w of d.warnings; track w.inv.ID) {
+                  <li class="flex flex-wrap gap-x-3">
+                    <span class="font-mono text-slate-400">#{{ w.inv.ID }}</span>
+                    <span class="font-mono">{{ w.inv.INVOICE_DATE }}</span>
+                    <span class="truncate max-w-[16rem]" [title]="w.inv.DOCUMENT ?? ''">{{ w.inv.DOCUMENT }}</span>
+                    <span class="font-mono">{{ w.inv.BASE_AMOUNT | number: '1.2-2' }}</span>
+                    <span class="text-yellow-300">{{ 'ACCOUNTING.VAT.' + w.reason | translate }}</span>
+                  </li>
+                }
+              </ul>
+            </div>
+            }
+          <p class="text-xs text-slate-500">{{ 'ACCOUNTING.VAT.DISCLAIMER' | translate }}</p>
+        </div>
+      }
+
+      <div class="px-6 py-4 border-t border-white/10 flex items-center justify-end gap-3">
+        <button type="button" (click)="vatReport.set(null)"
+                class="px-4 py-2 rounded-btn border border-white/20 hover:border-primary/40 text-slate-300 hover:text-white text-sm transition-colors">
+          {{ 'ACCOUNTING.VAT.CLOSE' | translate }}
+        </button>
+        <button type="button" (click)="downloadVatPdf()" [disabled]="!vatData()?.count"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-btn bg-primary hover:bg-primary-dark text-white text-sm font-semibold
+                       transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor"
+                  stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          {{ 'ACCOUNTING.VAT.DOWNLOAD_PDF' | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Modelo 130 draft: cumulative IRPF instalment of one quarter, downloadable as a PDF -->
+@if (irpfReport(); as period) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" (click)="irpfReport.set(null)">
+    <div class="w-full max-w-5xl max-h-[calc(100vh-2rem)] overflow-auto rounded-card bg-surface-alt border border-white/15 shadow-2xl"
+         role="dialog" aria-modal="true" aria-labelledby="irpf-modal-title" (click)="$event.stopPropagation()">
+      <div class="px-6 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="irpf-modal-title" class="text-xl font-bold">{{ 'ACCOUNTING.IRPF.TITLE' | translate }}</h2>
+        <div class="flex items-center gap-2">
+          <label class="sr-only" for="irpf-year">{{ 'ACCOUNTING.SUM_YEAR' | translate }}</label>
+          <select id="irpf-year" [value]="period.year" (change)="setIrpfPeriod(+$any($event.target).value, period.quarter)"
+                  class="px-2 py-1 rounded-btn bg-surface border border-white/20 text-sm text-white">
+            @for (y of vatYears(); track y) {
+              <option [value]="y" [selected]="y === period.year">{{ y }}</option>
+            }
+          </select>
+          <div class="inline-flex rounded-btn border border-white/20 overflow-hidden" role="group"
+               [attr.aria-label]="'ACCOUNTING.COL_QUARTER' | translate">
+            @for (q of [1, 2, 3, 4]; track q) {
+              <button type="button" (click)="setIrpfPeriod(period.year, q)" [attr.aria-pressed]="period.quarter === q"
+                      class="px-3 py-1 text-sm transition-colors border-r border-white/20 last:border-r-0"
+                      [class.bg-primary]="period.quarter === q" [class.text-white]="period.quarter === q"
+                      [class.text-slate-300]="period.quarter !== q">T{{ q }}</button>
+            }
+          </div>
+        </div>
+      </div>
+
+      @if (irpfData(); as d) {
+        <div class="px-6 py-5 space-y-5 text-sm">
+          <p class="text-xs text-slate-400">
+            {{ 'ACCOUNTING.IRPF.SCOPE' | translate: { n: d.count, q: period.quarter, topic: topicFilter() === 'ALL' ? ('ACCOUNTING.ALL' | translate) : ('ACCOUNTING.ENUM.TOPIC.' + topicFilter() | translate) } }}
+          </p>
+
+          <div class="grid sm:grid-cols-4 gap-3">
+            <div class="sm:col-span-4">
+              <button type="button" (click)="irpfPersonalOpen.set(!irpfPersonalOpen())" [attr.aria-expanded]="irpfPersonalOpen()"                      class="inline-flex items-center gap-1.5 text-sm text-primary-light hover:underline">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="transition-transform"
+                     [class.rotate-90]="irpfPersonalOpen()">
+                  <path d="M9 6l6 6-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                {{ 'ACCOUNTING.IRPF.PERSONAL' | translate }}
+              </button>
+            </div>
+            @if (irpfPersonalOpen()) {
+              <div>
+                <label for="irpf-nif" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.VAT.NIF' | translate }}</label>
+                <input id="irpf-nif" type="text" maxlength="15" [value]="vatNif()" (input)="setVatNif($any($event.target).value)"
+                       class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white font-mono" />
+              </div>
+              <div>
+                <label for="irpf-first" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.IRPF.FIRST_NAME' | translate }}</label>
+                <input id="irpf-first" type="text" maxlength="60" [value]="irpfFirstName()" (input)="irpfFirstName.set($any($event.target).value.toUpperCase())"
+                       class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white" />
+              </div>
+              <div class="sm:col-span-2">
+                <label for="irpf-surname" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.IRPF.SURNAME' | translate }}</label>
+                <input id="irpf-surname" type="text" maxlength="80" [value]="irpfSurname()" (input)="irpfSurname.set($any($event.target).value.toUpperCase())"
+                       class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white" />
+              </div>
+              <div class="sm:col-span-4">
+                <label for="irpf-iban" class="block text-xs uppercase text-slate-400 mb-1">IBAN</label>
+                <input id="irpf-iban" type="text" maxlength="34" [value]="irpfIban()" (input)="setIrpfIban($any($event.target).value)"
+                       class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white font-mono" />
+              </div>
+            }
+            <div>
+              <label for="irpf-prev" class="block text-xs uppercase text-slate-400 mb-1">[05] {{ 'ACCOUNTING.IRPF.IN_PREV' | translate }}</label>
+              <input id="irpf-prev" appDecimal [decimalValue]="irpfPrev()" (decimalChange)="irpfPrev.set($event)"
+                     [placeholder]="d.b[5] | number: '1.2-2'"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white placeholder:text-slate-500" />
+            </div>
+            <div>
+              <label for="irpf-wh" class="block text-xs uppercase text-slate-400 mb-1">[06] {{ 'ACCOUNTING.IRPF.IN_WITHHOLDINGS' | translate }}</label>
+              <input id="irpf-wh" appDecimal [decimalValue]="irpfWithholdings()" (decimalChange)="irpfWithholdings.set($event)"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white" />
+            </div>
+            <div>
+              <label for="irpf-red" class="block text-xs uppercase text-slate-400 mb-1">[13] {{ 'ACCOUNTING.IRPF.IN_REDUCTION' | translate }}</label>
+              <input id="irpf-red" appDecimal [decimalValue]="irpfReduction()" (decimalChange)="irpfReduction.set($event)"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white" />
+            </div>
+            <div>
+              <label for="irpf-neg" class="block text-xs uppercase text-slate-400 mb-1">[15] {{ 'ACCOUNTING.IRPF.IN_NEGATIVE' | translate }}</label>
+              <input id="irpf-neg" appDecimal [decimalValue]="irpfNegative()" (decimalChange)="irpfNegative.set($event)"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white" />
+            </div>
+            <label class="sm:col-span-4 flex items-center gap-2 text-slate-300">
+              <input type="checkbox" [checked]="irpfDifficult()" (change)="irpfDifficult.set($any($event.target).checked)" class="accent-primary" />
+              {{ 'ACCOUNTING.IRPF.DIFFICULT' | translate }}
+            </label>
+          </div>
+
+          <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div>
+              @if (d.count === 0) {
+                <p class="text-slate-400">{{ 'ACCOUNTING.VAT.EMPTY' | translate }}</p>
+              } @else {
+                @let doc = irpfCheck();
+                <table class="w-full">
+                  @if (doc) {
+                    <thead>
+                      <tr class="text-xs uppercase text-slate-400">
+                        <th class="pb-1.5"></th>
+                        <th class="pb-1.5 text-right font-semibold">{{ 'ACCOUNTING.IRPF.COL_INVOICES' | translate }}</th>
+                        <th class="pb-1.5 text-right font-semibold pl-4 relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15"><span class="inline-flex items-center gap-1.5">{{ 'ACCOUNTING.CHECK.DIFFERENCE' | translate }} <ng-container *ngTemplateOutlet="docToggle" /></span></th>
+                        @if (showDocValues()) { <th class="pb-1.5 pl-6 relative before:absolute before:inset-y-0 before:left-3 before:border-l before:border-white/15 text-right font-semibold">{{ 'ACCOUNTING.IRPF.COL_DOCUMENT' | translate }}</th> }
+                      </tr>
+                    </thead>
+                  }
+                  <tbody class="font-mono">
+                    @for (n of [1, 2, 3, 4, 5, 6, 7, 12, 13, 14, 15, 17]; track n) {
+                      <tr class="border-t border-white/5" [class.font-semibold]="n === 3 || n === 7 || n === 14 || n === 17">
+                        <td class="py-1.5 font-sans text-slate-300" [class.cursor-pointer]="boxInv('130', n).length" (click)="toggleBox('130', n)"><ng-container *ngTemplateOutlet="boxChevron; context: { model: '130', box: n }" /><span class="text-slate-500 font-normal">[{{ n }}]</span> {{ 'ACCOUNTING.IRPF.B' + n | translate }}
+                          @if (f130[n]; as fx) { <span class="ml-2 font-mono text-[11px] font-normal text-slate-500">= {{ fx }}</span> }</td>
+                        <td class="py-1.5 text-right">{{ d.b[n] | number: '1.2-2' }}</td>
+                        @if (doc) {
+                          <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: n, exp: d.b[n], first: true }" />
+                          @if (showDocValues()) {
+                            <td class="py-1.5 pl-6 relative before:absolute before:inset-y-0 before:left-3 before:border-l before:border-white/15 text-right" [class.text-red-400]="doc.mismatched.includes(n)"
+                              [attr.title]="doc.mismatched.includes(n) ? (('ACCOUNTING.CHECK.EXPECTED' | translate) + ' ' + (d.b[n] | number: '1.2-2')) : null">{{ doc.found['' + n] ?? 0 | number: '1.2-2' }}</td>
+                          }
+                        }
+                      </tr>
+                      <ng-container *ngTemplateOutlet="boxDetail; context: { model: '130', box: n, span: doc ? (showDocValues() ? 4 : 3) : 2 }" />
+                    }
+                  </tbody>
+                  <tfoot class="font-mono">
+                    <tr class="border-t-2 border-white/20 text-base font-bold">
+                      <td class="pt-3 font-sans" [class.cursor-pointer]="boxInv('130', 19).length" (click)="toggleBox('130', 19)"><ng-container *ngTemplateOutlet="boxChevron; context: { model: '130', box: 19 }" />
+                        <span class="text-slate-500 font-normal text-sm">[19]</span> {{ 'ACCOUNTING.IRPF.B19' | translate }}
+                        <span class="ml-2 font-mono text-[11px] font-normal text-slate-500">= {{ f130[19] }}</span>
+                        <span class="ml-2 text-xs font-semibold uppercase"
+                              [class.text-red-400]="d.b[19] > 0" [class.text-green-400]="d.b[19] < 0" [class.text-slate-400]="d.b[19] === 0">
+                          {{ (d.b[19] > 0 ? 'ACCOUNTING.IRPF.TO_PAY' : d.b[19] < 0 ? 'ACCOUNTING.IRPF.NEGATIVE' : 'ACCOUNTING.IRPF.ZERO') | translate }}
+                        </span>
+                      </td>
+                      <td class="pt-3 text-right">{{ d.b[19] | number: '1.2-2' }}</td>
+                      @if (doc) {
+                        <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: 19, exp: d.b[19], first: true }" />
+                        @if (showDocValues()) {
+                          <td class="pt-3 pl-6 relative before:absolute before:inset-y-0 before:left-3 before:border-l before:border-white/15 text-right" [class.text-red-400]="doc.mismatched.includes(19)"
+                            [attr.title]="doc.mismatched.includes(19) ? (('ACCOUNTING.CHECK.EXPECTED' | translate) + ' ' + (d.b[19] | number: '1.2-2')) : null">{{ doc.found['19'] ?? 0 | number: '1.2-2' }}</td>
+                        }
+                      }
+                    </tr>
+                    <ng-container *ngTemplateOutlet="boxDetail; context: { model: '130', box: 19, span: doc ? (showDocValues() ? 4 : 3) : 2 }" />
+                  </tfoot>
+                </table>
+              }
+              <ng-container *ngTemplateOutlet="modelInvoices; context: { data: irpfInvoices() }" />
+            </div>
+            @if (irpfExpected(); as exp) {
+              <aside>
+                <app-tax-check model="130" [year]="period.year" [quarter]="period.quarter" [expected]="exp"
+                               [tableBoxes]="irpfTableBoxes" (figures)="irpfCheck.set($event)" />
+              </aside>
+            }
+          </div>
+          <p class="text-xs text-slate-500">{{ 'ACCOUNTING.IRPF.DISCLAIMER' | translate }}</p>
+        </div>
+      }
+
+      <div class="px-6 py-4 border-t border-white/10 flex items-center justify-end gap-3">
+        <button type="button" (click)="irpfReport.set(null)"
+                class="px-4 py-2 rounded-btn border border-white/20 hover:border-primary/40 text-slate-300 hover:text-white text-sm transition-colors">
+          {{ 'ACCOUNTING.VAT.CLOSE' | translate }}
+        </button>
+        <button type="button" (click)="downloadIrpfPdf()" [disabled]="!irpfData()?.count"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-btn bg-primary hover:bg-primary-dark text-white text-sm font-semibold
+                       transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor"
+                  stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          {{ 'ACCOUNTING.VAT.DOWNLOAD_PDF' | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Modelo 390 draft: annual VAT summary of one year, downloadable as a PDF -->
+@if (m390Report(); as period) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" (click)="m390Report.set(null)">
+    <div class="w-full max-w-7xl max-h-[calc(100vh-2rem)] overflow-auto rounded-card bg-surface-alt border border-white/15 shadow-2xl"
+         role="dialog" aria-modal="true" aria-labelledby="m390-modal-title" (click)="$event.stopPropagation()">
+      <div class="px-6 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="m390-modal-title" class="text-xl font-bold">{{ 'ACCOUNTING.M390.TITLE' | translate }}</h2>
+        <div>
+          <label class="sr-only" for="m390-year">{{ 'ACCOUNTING.SUM_YEAR' | translate }}</label>
+          <select id="m390-year" [value]="period.year" (change)="setM390Year(+$any($event.target).value)"
+                  class="px-2 py-1 rounded-btn bg-surface border border-white/20 text-sm text-white">
+            @for (y of vatYears(); track y) {
+              <option [value]="y" [selected]="y === period.year">{{ y }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      @if (m390Data(); as d) {
+        <div class="px-6 py-5 space-y-5 text-sm">
+          <p class="text-xs text-slate-400">
+            {{ 'ACCOUNTING.M390.SCOPE' | translate: { n: d.count, topic: topicFilter() === 'ALL' ? ('ACCOUNTING.ALL' | translate) : ('ACCOUNTING.ENUM.TOPIC.' + topicFilter() | translate) } }}
+          </p>
+
+          <div class="grid sm:grid-cols-3 gap-3">
+            <div>
+              <label for="m390-nif" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.VAT.NIF' | translate }}</label>
+              <input id="m390-nif" type="text" maxlength="15" [value]="vatNif()" (input)="setVatNif($any($event.target).value)"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white font-mono" />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="m390-name" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.VAT.NAME' | translate }}</label>
+              <input id="m390-name" type="text" maxlength="120" [value]="vatName()" (input)="vatName.set($any($event.target).value.toUpperCase())"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white" />
+            </div>
+            <div>
+              <label for="m390-goods" class="block text-xs uppercase text-slate-400 mb-1">[25] {{ 'ACCOUNTING.M390.IN_GOODS' | translate }}</label>
+              <input id="m390-goods" appDecimal [decimalValue]="m390Goods()" (decimalChange)="m390Goods.set($event)"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white placeholder:text-slate-500" />
+            </div>
+            <div>
+              <label for="m390-offset" class="block text-xs uppercase text-slate-400 mb-1">[85] {{ 'ACCOUNTING.M390.IN_OFFSET' | translate }}</label>
+              <input id="m390-offset" appDecimal [decimalValue]="m390OffsetPrev()" (decimalChange)="m390OffsetPrev.set($event)"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white placeholder:text-slate-500" />
+            </div>
+            <div>
+              <label for="m390-97" class="block text-xs uppercase text-slate-400 mb-1">[97] {{ 'ACCOUNTING.M390.IN_LAST' | translate }}</label>
+              <input id="m390-97" appDecimal [decimalValue]="m390Box97()" (decimalChange)="m390Box97.set($event)"
+                     [placeholder]="d.b[97] | number: '1.2-2'"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white placeholder:text-slate-500" />
+            </div>
+          </div>
+
+          <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+            <div>
+              @if (d.count === 0) {
+                <p class="text-slate-400">{{ 'ACCOUNTING.M390.EMPTY' | translate }}</p>
+              } @else {
+                @let doc = m390Check();
+                <table class="w-full">
+                  @if (doc) {
+                    <thead>
+                      <tr class="text-xs uppercase text-slate-400">
+                        <th class="pb-1.5"></th>
+                        <th class="pb-1.5 text-right font-semibold">{{ 'ACCOUNTING.M390.COL_INVOICES' | translate }}</th>
+                        <th class="pb-1.5 text-right font-semibold pl-4 relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15"><span class="inline-flex items-center gap-1.5">{{ 'ACCOUNTING.CHECK.DIFFERENCE' | translate }} <ng-container *ngTemplateOutlet="docToggle" /></span></th>
+                        @if (showDocValues()) { <th class="pb-1.5 pl-6 relative before:absolute before:inset-y-0 before:left-3 before:border-l before:border-white/15 text-right font-semibold">{{ 'ACCOUNTING.M390.COL_DOCUMENT' | translate }}</th> }
+                      </tr>
+                    </thead>
+                  }
+                  <tbody class="font-mono">
+                    @for (n of m390Rows(); track n) {
+                      <tr class="border-t border-white/5" [class.font-semibold]="n === 34 || n === 47 || n === 64 || n === 65 || n === 86 || n === 108">
+                        <td class="py-1.5 font-sans text-slate-300" [class.cursor-pointer]="boxInv('390', n).length" (click)="toggleBox('390', n)"><ng-container *ngTemplateOutlet="boxChevron; context: { model: '390', box: n }" /><span class="text-slate-500 font-normal">[{{ n }}]</span> {{ 'ACCOUNTING.CHECK.BOX.390.' + n | translate }}
+                          @if (f390[n]; as fx) { <span class="ml-2 font-mono text-[11px] font-normal text-slate-500">= {{ fx }}</span> }</td>
+                        <td class="py-1.5 text-right">{{ d.b[n] | number: '1.2-2' }}</td>
+                        @if (doc) {
+                          <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: n, exp: d.b[n], first: true }" />
+                          @if (showDocValues()) {
+                            <td class="py-1.5 pl-6 relative before:absolute before:inset-y-0 before:left-3 before:border-l before:border-white/15 text-right" [class.text-red-400]="doc.mismatched.includes(n)"
+                              [attr.title]="doc.mismatched.includes(n) ? (('ACCOUNTING.CHECK.EXPECTED' | translate) + ' ' + (d.b[n] | number: '1.2-2')) : null">{{ doc.found['' + n] ?? 0 | number: '1.2-2' }}</td>
+                          }
+                        }
+                      </tr>
+                      <ng-container *ngTemplateOutlet="boxDetail; context: { model: '390', box: n, span: doc ? (showDocValues() ? 4 : 3) : 2 }" />
+                    }
+                  </tbody>
+                </table>
+              }
+              <ng-container *ngTemplateOutlet="modelInvoices; context: { data: m390Invoices() }" />
+            </div>
+            @if (m390Expected(); as exp) {
+              <aside>
+                <app-tax-check model="390" [year]="period.year" [quarter]="0" [expected]="exp"
+                               [tableBoxes]="m390TableBoxes" (figures)="m390Check.set($event)" />
+              </aside>
+            }
+          </div>
+          <p class="text-xs text-slate-500">{{ 'ACCOUNTING.M390.DISCLAIMER' | translate }}</p>
+        </div>
+      }
+
+      <div class="px-6 py-4 border-t border-white/10 flex items-center justify-end gap-3">
+        <button type="button" (click)="m390Report.set(null)"
+                class="px-4 py-2 rounded-btn border border-white/20 hover:border-primary/40 text-slate-300 hover:text-white text-sm transition-colors">
+          {{ 'ACCOUNTING.VAT.CLOSE' | translate }}
+        </button>
+        <button type="button" (click)="downloadM390Pdf()" [disabled]="!m390Data()?.count"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-btn bg-primary hover:bg-primary-dark text-white text-sm font-semibold
+                       transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor"
+                  stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          {{ 'ACCOUNTING.VAT.DOWNLOAD_PDF' | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Modelo 349 draft: intra-community operations of one quarter, downloadable as a PDF -->
+@if (m349Report(); as period) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" (click)="m349Report.set(null)">
+    <div class="w-full max-w-6xl max-h-[90vh] overflow-auto rounded-card bg-surface-alt border border-white/15 shadow-2xl"
+         role="dialog" aria-modal="true" aria-labelledby="m349-modal-title" (click)="$event.stopPropagation()">
+      <div class="px-6 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="m349-modal-title" class="text-xl font-bold">{{ 'ACCOUNTING.M349.TITLE' | translate }}</h2>
+        <div class="flex items-center gap-2">
+          <label class="sr-only" for="m349-year">{{ 'ACCOUNTING.SUM_YEAR' | translate }}</label>
+          <select id="m349-year" [value]="period.year" (change)="setM349Period(+$any($event.target).value, period.quarter)"
+                  class="px-2 py-1 rounded-btn bg-surface border border-white/20 text-sm text-white">
+            @for (y of vatYears(); track y) {
+              <option [value]="y" [selected]="y === period.year">{{ y }}</option>
+            }
+          </select>
+          <div class="inline-flex rounded-btn border border-white/20 overflow-hidden" role="group"
+               [attr.aria-label]="'ACCOUNTING.COL_QUARTER' | translate">
+            @for (q of [1, 2, 3, 4]; track q) {
+              <button type="button" (click)="setM349Period(period.year, q)" [attr.aria-pressed]="period.quarter === q"
+                      class="px-3 py-1 text-sm transition-colors border-r border-white/20 last:border-r-0"
+                      [class.bg-primary]="period.quarter === q" [class.text-white]="period.quarter === q"
+                      [class.text-slate-300]="period.quarter !== q">T{{ q }}</button>
+            }
+          </div>
+        </div>
+      </div>
+
+      @if (m349Data(); as d) {
+        <div class="px-6 py-5 space-y-5 text-sm">
+          <p class="text-xs text-slate-400">
+            {{ 'ACCOUNTING.M349.SCOPE' | translate: { topic: topicFilter() === 'ALL' ? ('ACCOUNTING.ALL' | translate) : ('ACCOUNTING.ENUM.TOPIC.' + topicFilter() | translate) } }}
+          </p>
+
+          <div class="grid sm:grid-cols-4 gap-3">
+            <div>
+              <label for="m349-nif" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.VAT.NIF' | translate }}</label>
+              <input id="m349-nif" type="text" maxlength="15" [value]="vatNif()" (input)="setVatNif($any($event.target).value)"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white font-mono" />
+            </div>
+            <div class="sm:col-span-3">
+              <label for="m349-name" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.VAT.NAME' | translate }}</label>
+              <input id="m349-name" type="text" maxlength="120" [value]="vatName()" (input)="vatName.set($any($event.target).value.toUpperCase())"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white" />
+            </div>
+            <div class="sm:col-span-3">
+              <label for="m349-contact" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.M349.CONTACT' | translate }}</label>
+              <input id="m349-contact" type="text" maxlength="120" [value]="m349Contact()" (input)="m349Contact.set($any($event.target).value.toUpperCase())"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white" />
+            </div>
+            <div>
+              <label for="m349-phone" class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.M349.PHONE' | translate }}</label>
+              <input id="m349-phone" type="tel" maxlength="20" [value]="m349Phone()" (input)="setM349Phone($any($event.target).value)"
+                     class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60 focus:outline-none text-sm text-white font-mono" />
+            </div>
+          </div>
+
+          @let doc = m349Check();
+          <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div class="min-w-0">
+          @if (d.lines.length === 0) {
+            <p class="text-slate-400">{{ 'ACCOUNTING.M349.EMPTY' | translate }}</p>
+          } @else {
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs">
+                <caption class="sr-only">{{ 'ACCOUNTING.M349.OPERATORS' | translate }}</caption>
+                <thead class="uppercase text-slate-400">
+                  <tr>
+                    <th scope="col" class="text-left font-semibold pb-2 pr-2">{{ 'ACCOUNTING.M349.GROUP' | translate }}</th>
+                    <th scope="col" class="text-left font-semibold pb-2 pr-2">{{ 'ACCOUNTING.M349.CLAVE' | translate }}</th>
+                    <th scope="col" class="text-left font-semibold pb-2 pr-2">{{ 'ACCOUNTING.M349.COUNTRY' | translate }}</th>
+                    <th scope="col" class="text-left font-semibold pb-2 pr-2">{{ 'ACCOUNTING.M349.NIF_EU' | translate }}</th>
+                    <th scope="col" class="text-left font-semibold pb-2 pr-2">{{ 'ACCOUNTING.M349.OPERATOR_NAME' | translate }}</th>
+                    <th scope="col" class="text-right font-semibold pb-2">{{ 'ACCOUNTING.SUM_BASE' | translate }}</th>
+                    @if (doc) {
+                      <th scope="col" class="text-right font-semibold pb-2 pl-4 relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15"><span class="inline-flex items-center gap-1.5">{{ 'ACCOUNTING.CHECK.DIFFERENCE' | translate }} <ng-container *ngTemplateOutlet="docToggle" /></span></th>
+                      @if (showDocValues()) { <th scope="col" class="text-right font-semibold pb-2 pl-4 relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15">{{ 'ACCOUNTING.M349.COL_DOCUMENT' | translate }}</th> }
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (l of d.lines; track l.key) {
+                    <tr class="border-t border-white/5 align-middle">
+                      <td class="py-1.5 pr-2 text-slate-300 whitespace-nowrap">
+                        {{ 'ACCOUNTING.ENUM.CONCEPT.' + l.concept | translate }}
+                        <span class="text-slate-500">· {{ (l.side === 'INGRESO' ? 'ACCOUNTING.M349.SIDE_INCOME' : 'ACCOUNTING.M349.SIDE_EXPENSE') | translate }} ({{ l.count }})</span>
+                      </td>
+                      <td class="py-1.5 pr-2">
+                        <select [value]="l.clave" (change)="setM349Operator(l.key, 'clave', $any($event.target).value)"
+                                [attr.aria-label]="'ACCOUNTING.M349.CLAVE' | translate"
+                                class="px-1 py-1 rounded-btn bg-surface border border-white/20 text-white">
+                          @for (c of claves349; track c) {
+                            <option [value]="c" [selected]="c === l.clave" [title]="'ACCOUNTING.M349.CLAVE_' + c | translate">{{ c }}</option>
+                          }
+                        </select>
+                      </td>
+                      <td class="py-1.5 pr-2">
+                        <input type="text" maxlength="2" [value]="l.country" (input)="setM349Operator(l.key, 'country', $any($event.target).value)"
+                               [attr.aria-label]="'ACCOUNTING.M349.COUNTRY' | translate"
+                               class="w-12 px-2 py-1 rounded-btn bg-surface border border-white/20 text-white font-mono uppercase" />
+                      </td>
+                      <td class="py-1.5 pr-2">
+                        <input type="text" maxlength="15" [value]="l.nif" (input)="setM349Operator(l.key, 'nif', $any($event.target).value)"
+                               [attr.aria-label]="'ACCOUNTING.M349.NIF_EU' | translate"
+                               class="w-32 px-2 py-1 rounded-btn bg-surface border border-white/20 text-white font-mono uppercase" />
+                      </td>
+                      <td class="py-1.5 pr-2">
+                        <input type="text" maxlength="120" [value]="l.name" (input)="setM349Operator(l.key, 'name', $any($event.target).value)"
+                               [attr.aria-label]="'ACCOUNTING.M349.OPERATOR_NAME' | translate"
+                               class="w-full min-w-[12rem] px-2 py-1 rounded-btn bg-surface border border-white/20 text-white uppercase" />
+                      </td>
+                      <td class="py-1.5 text-right font-mono">{{ l.base | number: '1.2-2' }}</td>
+                      @if (doc) {
+                        @let found = doc.operatorBases?.[$index];
+                        @let dv = found == null ? null : diffOf({ x: $any(found) }, 'x', l.base);
+                        <td class="py-1.5 text-right font-mono pl-4 relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15" [class.text-red-400]="dv !== null && dv !== 0" [class.text-slate-600]="dv === null">
+                          @if (dv === null) { — } @else if (dv === 0) { <svg width="14" height="14" viewBox="0 0 24 24" fill="none" class="inline text-green-400" role="img" aria-label="0"><path d="M5 12.5l4.5 4.5L19 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg> } @else { {{ (dv > 0 ? '+' : '') + (dv | number: '1.2-2') }} }
+                        </td>
+                        @if (showDocValues()) {
+                          <td class="py-1.5 pl-4 text-right font-mono relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15" [class.text-red-400]="m349BaseDiffers(l.base, found)"
+                            [attr.title]="m349BaseDiffers(l.base, found) ? (('ACCOUNTING.CHECK.EXPECTED' | translate) + ' ' + (l.base | number: '1.2-2')) : null">{{ found == null ? '—' : (found | number: '1.2-2') }}</td>
+                        }
+                      }
+                    </tr>
+                  }
+                </tbody>
+                <tfoot class="font-mono">
+                  <tr class="border-t-2 border-white/20 text-sm font-bold">
+                    <td class="pt-3 font-sans" colspan="5" [class.cursor-pointer]="boxInv('349', 2).length" (click)="toggleBox('349', 2)"><ng-container *ngTemplateOutlet="boxChevron; context: { model: '349', box: 2 }" />
+                      {{ 'ACCOUNTING.M349.TOTAL' | translate }} [02]
+                      <span class="ml-2 font-mono text-[11px] font-normal text-slate-500">= {{ 'ACCOUNTING.M349.SUM_OF_BASES' | translate }}</span>
+                      <span class="ml-2 text-xs font-normal text-slate-400">{{ 'ACCOUNTING.M349.OPERATORS_COUNT' | translate: { n: d.operators } }} [01]</span>
+                    </td>
+                    <td class="pt-3 text-right">{{ d.amount | number: '1.2-2' }}</td>
+                    @if (doc) {
+                      <ng-container *ngTemplateOutlet="diffCell; context: { doc: doc, box: 2, exp: d.amount, first: true }" />
+                      @if (showDocValues()) {
+                        <td class="pt-3 pl-4 text-right relative before:absolute before:inset-y-0 before:left-2 before:border-l before:border-white/15" [class.text-red-400]="doc.mismatched.includes(2)"
+                          [attr.title]="doc.mismatched.includes(2) ? (('ACCOUNTING.CHECK.EXPECTED' | translate) + ' ' + (d.amount | number: '1.2-2')) : null">{{ doc.found['2'] ?? 0 | number: '1.2-2' }}</td>
+                      }
+                    }
+                  </tr>
+                  <ng-container *ngTemplateOutlet="boxDetail; context: { model: '349', box: 2, span: doc ? (showDocValues() ? 8 : 7) : 6 }" />
+                </tfoot>
+              </table>
+            </div>
+          }
+          <ng-container *ngTemplateOutlet="modelInvoices; context: { data: m349Invoices() }" />
+          </div>
+          @if (m349Expected(); as exp) {
+            <aside>
+              <app-tax-check model="349" [year]="period.year" [quarter]="period.quarter" [expected]="exp"
+                             [tableBoxes]="m349TableBoxes" [tableOperators]="true" (figures)="m349Check.set($event)" />
+            </aside>
+          }
+          </div>
+          @if (d.lines.length && d.incomplete.length) {
+            <p class="rounded-btn border border-yellow-400/30 bg-yellow-400/5 p-3 text-xs text-yellow-300" role="status">
+              {{ 'ACCOUNTING.M349.MISSING' | translate: { n: d.incomplete.length } }}
+            </p>
+          }
+          <p class="text-xs text-slate-500">{{ 'ACCOUNTING.M349.DISCLAIMER' | translate }}</p>
+        </div>
+      }
+
+      <div class="px-6 py-4 border-t border-white/10 flex items-center justify-end gap-3">
+        <button type="button" (click)="m349Report.set(null)"
+                class="px-4 py-2 rounded-btn border border-white/20 hover:border-primary/40 text-slate-300 hover:text-white text-sm transition-colors">
+          {{ 'ACCOUNTING.VAT.CLOSE' | translate }}
+        </button>
+        <button type="button" (click)="downloadM349Pdf()" [disabled]="!m349Data()?.lines?.length"
+                class="inline-flex items-center gap-2 px-4 py-2 rounded-btn bg-primary hover:bg-primary-dark text-white text-sm font-semibold
+                       transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor"
+                  stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          {{ 'ACCOUNTING.VAT.DOWNLOAD_PDF' | translate }}
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Label + control of one field of the invoice edit form -->
+<ng-template #editField let-field="field" let-f="f" let-inv="inv">
+      <label [for]="'inv-' + field.key" class="block text-xs uppercase text-slate-400 mb-1">
+        {{ field.labelKey | translate }}
+      </label>
+      @switch (field.kind) {
+        @case ('enum') {
+          <select [id]="'inv-' + field.key"
+                  [value]="f[field.key]"
+                  (change)="setField(field.key, $any($event.target).value)"
+                  class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60
+                         focus:outline-none text-sm text-white">
+            @if (inv.ID === 0) {
+              <option value="" disabled [selected]="f[field.key] === ''"></option>
+            }
+            @for (v of enumValues(field.group!); track v) {
+              <option [value]="v" [selected]="f[field.key] === v">
+                {{ 'ACCOUNTING.ENUM.' + field.group + '.' + v | translate }}
+              </option>
+            }
+          </select>
+        }
+        @case ('date') {
+          <input type="date" [id]="'inv-' + field.key" [value]="f[field.key]"
+                 (input)="setField(field.key, $any($event.target).value)"
+                 class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60
+                        focus:outline-none text-sm text-white" />
+        }
+        @case ('money') {
+          <input appDecimal [id]="'inv-' + field.key" [decimalValue]="f[field.key]"
+                 (decimalChange)="setField(field.key, $event)"
+                 class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60
+                        focus:outline-none text-sm text-white" />
+        }
+        @case ('percent') {
+          <input type="number" step="1" min="0" max="100" inputmode="numeric" [id]="'inv-' + field.key" [value]="f[field.key]"
+                 (input)="setField(field.key, $any($event.target).value)"
+                 class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60
+                        focus:outline-none text-sm text-white" />
+        }
+        @default {
+          <input type="text" maxlength="255" [id]="'inv-' + field.key" [value]="f[field.key]"
+                 (input)="setField(field.key, $any($event.target).value)"
+                 class="w-full px-3 py-2 rounded-btn bg-surface border border-white/20 focus:border-primary/60
+                        focus:outline-none text-sm text-white" />
+        }
+      }
+</ng-template>
+
+<!-- Invoice detail / edit modal -->
+@if (editingInvoice(); as inv) {
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" (click)="onBackdrop()">
+    <div class="w-full max-w-3xl max-h-[90vh] overflow-auto rounded-card bg-surface-alt border border-white/15 shadow-2xl"
+         role="dialog" aria-modal="true" aria-labelledby="invoice-modal-title"
+         (click)="$event.stopPropagation()">
+      <div class="px-6 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="invoice-modal-title" class="text-xl font-bold">
+          @if (inv.ID === 0) {
+            {{ 'ACCOUNTING.NEW_INVOICE' | translate }}
+          } @else {
+            {{ 'ACCOUNTING.INVOICE' | translate }} #{{ inv.ID }}
+            <span class="text-slate-400 text-sm font-normal ml-2">{{ inv.INVOICE_YEAR }} T{{ inv.INVOICE_QUARTER }}</span>
+          }
+        </h2>
+        @if (form(); as f) {
+          <div class="flex items-center gap-3">
+            <label for="inv-INTRA_COMMUNITY" class="text-xs uppercase text-slate-400">{{ 'ACCOUNTING.COL_INTRA_COMMUNITY' | translate }}</label>
+            <button type="button" role="switch" id="inv-INTRA_COMMUNITY"
+                    [attr.aria-checked]="f.INTRA_COMMUNITY === '1'"
+                    (click)="setField('INTRA_COMMUNITY', f.INTRA_COMMUNITY === '1' ? '0' : '1')"
+                    class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors
+                           focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60"
+                    [class.bg-primary]="f.INTRA_COMMUNITY === '1'" [class.bg-slate-600]="f.INTRA_COMMUNITY !== '1'">
+              <span class="inline-block h-5 w-5 rounded-full bg-white shadow transition-transform"
+                    [class.translate-x-5]="f.INTRA_COMMUNITY === '1'" [class.translate-x-0.5]="f.INTRA_COMMUNITY !== '1'"></span>
+            </button>
+            <span class="text-sm text-slate-300">{{ (f.INTRA_COMMUNITY === '1' ? 'ACCOUNTING.YES' : 'ACCOUNTING.NO') | translate }}</span>
+            @if (f.INTRA_COMMUNITY === '1') {
+              <!-- Goods or services: the 390 and 349 put them in different boxes / keys -->
+              <label for="inv-INTRA_TYPE" class="sr-only">{{ 'ACCOUNTING.COL_INTRA_TYPE' | translate }}</label>
+              <select id="inv-INTRA_TYPE" (change)="setField('INTRA_TYPE', $any($event.target).value)"
+                      class="px-2 py-1 rounded-btn bg-surface border text-sm text-white focus:outline-none focus:border-primary/60"
+                      [class.border-white/20]="f.INTRA_TYPE" [class.border-yellow-400/70]="!f.INTRA_TYPE">
+                <option value="" disabled [selected]="!f.INTRA_TYPE">{{ 'ACCOUNTING.COL_INTRA_TYPE' | translate }}</option>
+                @for (v of enumValues('INTRA_TYPE'); track v) {
+                  <option [value]="v" [selected]="f.INTRA_TYPE === v">{{ 'ACCOUNTING.ENUM.INTRA_TYPE.' + v | translate }}</option>
+                }
+              </select>
+            }
+          </div>
+        }
+      </div>
+
+      @if (form(); as f) {
+        <div class="px-6 py-5 grid sm:grid-cols-2 gap-4">
+          @for (field of editFields; track field.key) {
+            @if (field.kind !== 'toggle' && field.key !== 'AMORT_PCT' && field.key !== 'INTRA_TYPE') {
+              @if (field.key === 'TYPE') {
+                <div class="grid grid-cols-2 gap-3">
+                  <div><ng-container *ngTemplateOutlet="editField; context: { field: field, f: f, inv: inv }" /></div>
+                  <div><ng-container *ngTemplateOutlet="editField; context: { field: amortField, f: f, inv: inv }" /></div>
+                </div>
+              } @else {
+                <div [class.sm:col-span-2]="field.kind === 'text'">
+                  <ng-container *ngTemplateOutlet="editField; context: { field: field, f: f, inv: inv }" />
+                </div>
+              }
+            }
+          }
+        </div>
+      }
+
+      <!-- Attachment: one file per invoice. Uploads/removals apply immediately; Edit/Cancel only concern the fields. -->
+      @if (inv.ID === 0) {
+        <div class="px-6 pb-5">
+          <p class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.ATTACHMENT' | translate }}</p>
+          <!-- Drop area: the file is read to prefill the form and uploaded once the invoice is created. -->
+          <div class="rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors"
+               [class.border-white/20]="!dragging()" [class.bg-surface]="!dragging()"
+               [class.border-primary]="dragging()" [class.bg-primary/10]="dragging()"
+               (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
+            @if (pendingFile(); as pf) {
+              <svg class="mx-auto mb-2 text-primary-light" width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <p class="mx-auto max-w-full truncate text-sm font-semibold text-white" [title]="pf.name">{{ pf.name }}</p>
+              <p class="text-xs text-slate-500">{{ pf.size / 1024 | number: '1.0-0' }} KB</p>
+              <div class="mt-4 flex justify-center gap-2">
+                <button type="button" (click)="newFileInput.click()" [disabled]="extracting()"
+                        class="px-3 py-1 rounded-btn border border-white/20 hover:border-primary/40 text-xs text-slate-300
+                               hover:text-white transition-colors disabled:opacity-40">
+                  {{ 'ACCOUNTING.REPLACE' | translate }}
+                </button>
+                <button type="button" (click)="clearPendingFile()"
+                        class="px-3 py-1 rounded-btn border border-red-400/40 hover:border-red-400 text-xs text-red-400 transition-colors">
+                  {{ 'ACCOUNTING.REMOVE' | translate }}
+                </button>
+              </div>
+            } @else {
+              <svg class="mx-auto mb-2 text-primary-light" width="32" height="32" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 16V4m0 0l-4 4m4-4l4 4M5 20h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <p class="text-sm font-semibold text-white">{{ (dragging() ? 'ACCOUNTING.DROP_HERE' : 'ACCOUNTING.NO_FILE_DRAG') | translate }}</p>
+              <button type="button" (click)="newFileInput.click()"
+                      class="mt-4 px-4 py-1.5 rounded-btn border border-primary/50 hover:bg-primary/10 text-xs text-primary-light transition-colors">
+                {{ 'ACCOUNTING.ATTACH' | translate }}
+              </button>
+            }
+            <input #newFileInput type="file" class="hidden"
+                   accept="application/pdf,image/png,image/jpeg,image/webp"
+                   (change)="onNewFilePicked($event)" />
+          </div>
+          <p class="mt-1 text-xs text-slate-500">{{ 'ACCOUNTING.ATTACH_AUTOFILL' | translate }}</p>
+          @if (extracting()) {
+            <p class="mt-1 text-xs text-primary-light" role="status">{{ 'ACCOUNTING.EXTRACTING' | translate }}</p>
+          }
+          @if (docError()) {
+            <p class="mt-1 text-xs text-red-400" role="alert">{{ docError() | translate }}</p>
+          }
+        </div>
+      } @else {
+      <div class="px-6 pb-5">
+        <p class="block text-xs uppercase text-slate-400 mb-1">{{ 'ACCOUNTING.ATTACHMENT' | translate }}</p>
+        <div class="flex flex-wrap items-center gap-3 rounded-btn border px-3 py-2 transition-colors"
+             [class.border-white/15]="!dragging()" [class.bg-surface]="!dragging()"
+             [class.border-primary]="dragging()" [class.bg-primary/10]="dragging()" [class.border-dashed]="dragging()"
+             (dragover)="onDragOver($event)" (dragleave)="onDragLeave($event)" (drop)="onDrop($event)">
+          @if (inv.HAS_FILE) {
+            <span class="text-sm text-white truncate max-w-[18rem]" [title]="inv.DOCUMENT ?? ''">{{ inv.DOCUMENT }}</span>
+            <span class="text-xs text-slate-500">{{ (inv.DOC_SIZE ?? 0) / 1024 | number: '1.0-0' }} KB</span>
+            <span class="flex-1"></span>
+            <button type="button" (click)="openDocument(false)" [disabled]="docBusy()"
+                    [attr.aria-label]="'ACCOUNTING.VIEW' | translate" [title]="'ACCOUNTING.VIEW' | translate"
+                    class="p-1.5 rounded-btn text-slate-400 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-40">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" stroke="currentColor" stroke-width="1.75"
+                      stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.75"/>
+              </svg>
+            </button>
+            <button type="button" (click)="openDocument(true)" [disabled]="docBusy()"
+                    [attr.aria-label]="'ACCOUNTING.DOWNLOAD' | translate" [title]="'ACCOUNTING.DOWNLOAD' | translate"
+                    class="p-1.5 rounded-btn text-slate-400 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-40">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor"
+                      stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button type="button" (click)="fileInput.click()" [disabled]="docBusy()"
+                    [attr.aria-label]="'ACCOUNTING.REPLACE' | translate" [title]="'ACCOUNTING.REPLACE' | translate"
+                    class="p-1.5 rounded-btn text-slate-400 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-40">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 16V4m0 0L8 8m4-4l4 4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"
+                      stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+            <button type="button" (click)="removeDocument()" [disabled]="docBusy()"
+                    [attr.aria-label]="'ACCOUNTING.REMOVE' | translate" [title]="'ACCOUNTING.REMOVE' | translate"
+                    class="p-1.5 rounded-btn text-red-400 hover:text-red-300 hover:bg-red-400/10 transition-colors disabled:opacity-40">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 7h16M10 11v6m4-6v6M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12M9 7V4h6v3"
+                      stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          } @else {
+            <span class="text-sm text-slate-500">{{ (dragging() ? 'ACCOUNTING.DROP_HERE' : 'ACCOUNTING.NO_FILE_DRAG') | translate }}</span>
+            @if (inv.DOCUMENT) {
+              <span class="text-xs text-slate-500 italic truncate max-w-[14rem]" [title]="inv.DOCUMENT">({{ inv.DOCUMENT }})</span>
+            }
+            <span class="flex-1"></span>
+            <button type="button" (click)="fileInput.click()" [disabled]="docBusy()"
+                    class="px-3 py-1 rounded-btn border border-primary/50 hover:bg-primary/10 text-xs text-primary-light
+                           transition-colors disabled:opacity-40">
+              {{ 'ACCOUNTING.ATTACH' | translate }}
+            </button>
+          }
+          <input #fileInput type="file" class="hidden"
+                 accept="application/pdf,image/png,image/jpeg,image/webp"
+                 (change)="onFilePicked($event)" />
+        </div>
+        @if (docBusy()) {
+          <p class="mt-1 text-xs text-slate-400">{{ 'ACCOUNTING.UPLOADING' | translate }}</p>
+        }
+        @if (docError()) {
+          <p class="mt-1 text-xs text-red-400" role="alert">{{ docError() | translate }}</p>
+        }
+      </div>
+
+      <!-- Comments: added straight away, independent of Edit/Cancel -->
+      <hr class="mx-6 border-white/10" />
+      <div class="px-6 py-5">
+        <label for="invoice-comment" class="block text-xs uppercase text-slate-400 mb-1">
+          {{ 'ACCOUNTING.COMMENT_LABEL' | translate }}
+          <span class="normal-case text-slate-500">({{ inv.COMMENT_COUNT }})</span>
+        </label>
+        @if (comments().length) {
+          <ul class="mb-3 max-h-64 space-y-2 overflow-auto" [attr.aria-label]="'ACCOUNTING.COMMENT_LABEL' | translate">
+            @for (c of comments(); track c.ID) {
+              <li class="comment-item rounded-btn border border-white/10 bg-surface px-3 py-2">
+                <div class="mb-1 flex items-baseline justify-between gap-3 text-xs">
+                  <span class="font-semibold text-primary-light">{{ c.AUTHOR }}</span>
+                  <time class="text-slate-500" [attr.datetime]="c.CREATED">{{ c.CREATED | date: 'yyyy-MM-dd HH:mm' }}</time>
+                </div>
+                <p class="whitespace-pre-line break-words text-sm text-slate-200">{{ c.COMMENT }}</p>
+              </li>
+            }
+          </ul>
+        } @else if (commentsLoading()) {
+          <p class="mb-3 text-xs text-slate-500" role="status">{{ 'ACCOUNTING.COMMENTS_LOADING' | translate }}</p>
+        }
+        @if (commentsError()) {
+          <p class="mb-3 text-xs text-red-400" role="alert">{{ 'ACCOUNTING.ERR_COMMENTS' | translate }}</p>
+        }
+        <textarea id="invoice-comment" rows="3" [attr.maxlength]="maxComment"
+                  [value]="commentText()"
+                  (input)="commentText.set($any($event.target).value); commentAdded.set(false)"
+                  [disabled]="commentBusy()"
+                  [placeholder]="'ACCOUNTING.COMMENT_PLACEHOLDER' | translate"
+                  class="w-full px-3 py-2 rounded-btn bg-surface border border-white/15 focus:border-primary/60
+                         focus:outline-none text-sm text-white placeholder:text-slate-600 resize-y"></textarea>
+        <div class="mt-2 flex items-center justify-between gap-3">
+          <span class="text-xs" role="status">
+            @if (commentError()) {
+              <span class="text-red-400" role="alert">{{ commentError() | translate }}</span>
+            } @else if (commentAdded()) {
+              <span class="text-green-400">{{ 'ACCOUNTING.COMMENT_ADDED' | translate }}</span>
+            } @else {
+              <span class="text-slate-500">{{ commentText().length }} / {{ maxComment }}</span>
+            }
+          </span>
+        </div>
+      </div>
+      }
+
+      @if (formError(); as err) {
+        <p class="px-6 pb-2 text-sm text-yellow-400" role="alert">{{ err | translate }}</p>
+      }
+      @if (totalWarning(); as warn) {
+        <p class="px-6 pb-2 text-sm text-yellow-400" role="status">{{ warn | translate }}</p>
+      }
+      @if (saveError()) {
+        <p class="px-6 pb-2 text-sm text-red-400" role="alert">
+          {{ 'ACCOUNTING.SAVE_ERROR' | translate }} ({{ saveError() }})
+        </p>
+      }
+
+      <div class="px-6 py-4 border-t border-white/10 flex items-center justify-end gap-3">
+        <button type="button" (click)="closeModal()"
+                class="px-4 py-2 rounded-btn border border-white/20 hover:border-primary/40 text-slate-300
+                       hover:text-white text-sm transition-colors">
+          {{ 'ACCOUNTING.CANCEL' | translate }}
+        </button>
+        @if (inv.ID !== 0 && commentText().trim()) {
+          <button type="button" (click)="addComment()" [disabled]="commentBusy()"
+                  class="px-4 py-2 rounded-btn bg-primary hover:bg-primary-dark text-white text-sm font-semibold
+                         transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+            {{ (commentBusy() ? 'ACCOUNTING.COMMENT_ADDING' : 'ACCOUNTING.COMMENT_ADD') | translate }}
+          </button>
+        } @else {
+          <button type="button" (click)="requestEdit()"
+                  [disabled]="(inv.ID !== 0 && changes().length === 0) || !!formError()"
+                  class="px-4 py-2 rounded-btn bg-primary hover:bg-primary-dark text-white text-sm font-semibold
+                         transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+            {{ (inv.ID === 0 ? 'ACCOUNTING.CREATE' : 'ACCOUNTING.EDIT') | translate }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirmation with the summary of changes -->
+  @if (confirming()) {
+    <div class="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 p-4" (click)="cancelConfirm()">
+      <div class="w-full max-w-lg max-h-[85vh] overflow-auto rounded-card bg-surface-alt border border-primary/40 shadow-2xl"
+           role="alertdialog" aria-modal="true"
+           aria-labelledby="confirm-title" aria-describedby="confirm-desc"
+           (click)="$event.stopPropagation()">
+        <div class="px-6 py-4 border-b border-white/10">
+          <h3 id="confirm-title" class="text-lg font-bold">{{ (isNew() ? 'ACCOUNTING.CONFIRM_CREATE_TITLE' : 'ACCOUNTING.CONFIRM_TITLE') | translate }}</h3>
+          <p id="confirm-desc" class="text-sm text-slate-400 mt-1">{{ (isNew() ? 'ACCOUNTING.CONFIRM_CREATE_TEXT' : 'ACCOUNTING.CONFIRM_TEXT') | translate }}</p>
+        </div>
+        <ul class="px-6 py-4 space-y-3 text-sm">
+          @for (c of changes(); track c.labelKey) {
+            <li>
+              <span class="block text-xs uppercase text-slate-400">{{ c.labelKey | translate }}</span>
+              @if (isNew()) {
+                <span class="text-green-400 font-medium break-all">{{ c.to }}</span>
+              } @else {
+                <span class="text-red-400 line-through break-all">{{ c.from }}</span>
+                <span class="text-slate-500 mx-1" aria-hidden="true">→</span>
+                <span class="text-green-400 font-medium break-all">{{ c.to }}</span>
+              }
+            </li>
+          }
+          @if (isNew() && pendingFile(); as file) {
+            <li>
+              <span class="block text-xs uppercase text-slate-400">{{ 'ACCOUNTING.COL_DOCUMENT' | translate }}</span>
+              <span class="text-green-400 font-medium break-all">{{ file.name }}</span>
+            </li>
+          }
+        </ul>
+        <div class="px-6 py-4 border-t border-white/10 flex items-center justify-end gap-3">
+          <button type="button" (click)="cancelConfirm()" [disabled]="saving()"
+                  class="px-4 py-2 rounded-btn border border-white/20 hover:border-primary/40 text-slate-300
+                         hover:text-white text-sm transition-colors disabled:opacity-40">
+            {{ 'ACCOUNTING.BACK' | translate }}
+          </button>
+          <button type="button" (click)="confirmEdit()" [disabled]="saving()"
+                  class="px-4 py-2 rounded-btn bg-primary hover:bg-primary-dark text-white text-sm font-semibold
+                         transition-colors disabled:opacity-60">
+            {{ (saving() ? 'ACCOUNTING.SAVING' : 'ACCOUNTING.CONFIRM_APPLY') | translate }}
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+}
+
+@if (openDropdown(); as dd) {
+  <div class="fixed z-50 rounded-card bg-surface-alt border border-white/15 shadow-xl py-1 max-h-72 overflow-auto"
+       [style.top.px]="dd.top" [style.left.px]="dd.left" [style.min-width.px]="dd.minWidth"
+       role="listbox" aria-multiselectable="true"
+       (click)="$event.stopPropagation()">
+    @for (v of dd.col.enumValues; track v) {
+      <label class="flex items-center gap-2 px-3 py-1.5 text-xs normal-case text-slate-200 hover:bg-white/5
+                    cursor-pointer whitespace-nowrap">
+        <input type="checkbox"
+               [checked]="enumSelected(dd.prefix, dd.col.key).includes(v)"
+               (change)="toggleEnumValue(dd.prefix, dd.col.key, v)" />
+        {{ 'ACCOUNTING.ENUM.' + dd.col.enumGroup + '.' + v | translate }}
+      </label>
+    }
+    <button type="button" (click)="clearEnum(dd.prefix, dd.col.key)"
+            class="w-full text-left px-3 py-1.5 mt-1 text-xs text-primary-light hover:text-white
+                   border-t border-white/10 disabled:opacity-40"
+            [disabled]="enumSelected(dd.prefix, dd.col.key).length === 0">
+      {{ 'ACCOUNTING.CLEAR' | translate }}
+    </button>
+  </div>
+}
+
+@if (columnsMenu(); as cm) {
+  <div class="fixed z-50 rounded-card bg-surface-alt border border-white/15 shadow-xl py-1 max-h-80 overflow-auto"
+       [style.top.px]="cm.top" [style.right.px]="cm.right" style="min-width: 12rem"
+       role="menu" aria-multiselectable="true"
+       (click)="$event.stopPropagation()">
+    @for (c of invoiceColumns; track c.key) {
+      <label class="flex items-center gap-2 px-3 py-1.5 text-xs normal-case text-slate-200 hover:bg-white/5
+                    cursor-pointer whitespace-nowrap">
+        <input type="checkbox" [checked]="isColVisible(c.key)" (change)="toggleColumn(c.key)" />
+        {{ c.labelKey | translate }}
+      </label>
+    }
+  </div>
+}
+
+@if (modelColumnsMenu(); as mm) {
+  <div class="fixed z-50 rounded-card bg-surface-alt border border-white/15 shadow-xl py-1 max-h-80 overflow-auto"
+       [style.top.px]="mm.top" [style.right.px]="mm.right" style="min-width: 12rem"
+       role="menu" aria-multiselectable="true"
+       (click)="$event.stopPropagation()">
+    @for (c of modelColumns; track c.key) {
+      <label class="flex items-center gap-2 px-3 py-1.5 text-xs normal-case text-slate-200 hover:bg-white/5
+                    cursor-pointer whitespace-nowrap">
+        <input type="checkbox" [checked]="isModelCol(c.key)" (change)="toggleModelCol(c.key)" />
+        {{ c.labelKey | translate }}
+      </label>
+    }
+  </div>
+}
+
+@if (calendar(); as cal) {
+  <div class="fixed z-50 w-64 rounded-card bg-surface-alt border border-white/15 shadow-xl p-3 normal-case"
+       [style.top.px]="cal.top" [style.left.px]="cal.left"
+       role="dialog" [attr.aria-label]="'ACCOUNTING.COL_DATE' | translate"
+       (click)="$event.stopPropagation()">
+    <div class="flex items-center justify-between mb-2">
+      <button type="button" (click)="shiftMonth(-1)" aria-label="‹"
+              class="px-2 py-1 rounded-btn text-slate-300 hover:text-white hover:bg-white/10">‹</button>
+      <span class="text-sm font-semibold capitalize text-white">{{ calendarTitle() }}</span>
+      <button type="button" (click)="shiftMonth(1)" aria-label="›"
+              class="px-2 py-1 rounded-btn text-slate-300 hover:text-white hover:bg-white/10">›</button>
+    </div>
+    <div class="grid grid-cols-7 gap-y-0.5 text-center text-[11px] text-slate-500 mb-1">
+      @for (w of weekdayNames(); track $index) { <span class="capitalize">{{ w }}</span> }
+    </div>
+    <div class="grid grid-cols-7 gap-y-0.5 text-center text-xs">
+      @for (c of calendarCells(); track $index) {
+        @if (c) {
+          @let st = dayState(c);
+          <button type="button" (click)="pickDay(c)" class="py-1 transition-colors rounded-btn"
+                  [class.bg-primary]="st === 'edge'"
+                  [class.font-semibold]="st === 'edge'"
+                  [class.text-white]="st !== ''"
+                  [class.bg-primary/25]="st === 'between'"
+                  [class.rounded-none]="st === 'between'"
+                  [class.text-slate-200]="st === ''"
+                  [class.hover:bg-white/10]="st === ''">
+            {{ +c.slice(8) }}
+          </button>
+        } @else {
+          <span></span>
+        }
+      }
+    </div>
+    <div class="flex items-center justify-between mt-3 pt-2 border-t border-white/10 text-xs">
+      <span class="text-slate-400">{{ dateRange().from || '—' }} → {{ dateRange().to || '—' }}</span>
+      <button type="button" (click)="clearDateRange()" [disabled]="!dateRange().from"
+              class="text-primary-light hover:text-white disabled:opacity-40">{{ 'ACCOUNTING.CLEAR' | translate }}</button>
+    </div>
+  </div>
+}
