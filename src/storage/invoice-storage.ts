@@ -1,4 +1,4 @@
-import { mkdir, rename, rm, writeFile, access, readFile } from 'node:fs/promises';
+import { mkdir, rename, rm, writeFile, access, readFile, readdir, stat } from 'node:fs/promises';
 import { createReadStream, type ReadStream } from 'node:fs';
 import { dirname, join, resolve, sep } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
@@ -106,4 +106,37 @@ export function openFile(rel: string): ReadStream {
 
 export function readStoredFile(rel: string): Promise<Buffer> {
   return readFile(absolute(rel));
+}
+
+/**
+ * Tax models (PDFs of the 303, 130, 349 and 390) uploaded for a user: <root>/<user>/models/<name>.pdf, where the name is
+ * <yyyy>-T<1-4>-Mod-<model> (quarterly models) or <yyyy>-Mod-390 (annual). One file per model and period: uploading it again replaces it.
+ */
+const TAX_MODEL_NAME = /^(20\d{2})(?:-T([1-4]))?-Mod-(303|130|349|390)$/;
+
+export interface TaxModelRef { name: string; model: string; year: number; quarter: number | null }
+
+export function parseTaxModelName(name: string): TaxModelRef | undefined {
+  const m = TAX_MODEL_NAME.exec(name);
+  if (!m) return undefined;
+  const quarter = m[2] ? Number(m[2]) : null;
+  if ((m[3] === '390') !== (quarter === null)) return undefined;   // only the annual 390 has no quarter
+  return { name, model: m[3], year: Number(m[1]), quarter };
+}
+
+export const taxModelPath = (nick: string, name: string): string => `${segment(nick)}/models/${name}.pdf`;
+
+export async function listTaxModels(nick: string): Promise<(TaxModelRef & { size: number; mtime: number })[]> {
+  const dir = absolute(`${segment(nick)}/models`);
+  let entries: string[];
+  try { entries = await readdir(dir); } catch { return []; }   // no folder yet: nothing uploaded
+  const found: (TaxModelRef & { size: number; mtime: number })[] = [];
+  for (const entry of entries) {
+    const ref = entry.endsWith('.pdf') ? parseTaxModelName(entry.slice(0, -4)) : undefined;
+    if (ref) {
+      const st = await stat(join(dir, entry));
+      found.push({ ...ref, size: st.size, mtime: Math.floor(st.mtimeMs) });
+    }
+  }
+  return found;
 }

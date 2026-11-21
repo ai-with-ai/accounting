@@ -1,7 +1,8 @@
 <section class="min-h-screen py-24 px-4 max-w-[1920px] mx-auto">
   <div class="w-full">
     <div class="mb-10">
-      <h1 class="flex items-center gap-4 text-4xl md:text-5xl font-bold mb-4">
+      <div class="flex items-start justify-between gap-4 mb-4">
+      <h1 class="flex items-center gap-4 text-4xl md:text-5xl font-bold">
         <!-- Calculator: accounting -->
         <svg class="shrink-0 w-10 h-10 md:w-12 md:h-12 text-primary-light" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <rect x="5" y="2.5" width="14" height="19" rx="2.5" stroke="currentColor" stroke-width="1.6"/>
@@ -14,6 +15,19 @@
         </svg>
         <span>{{ 'ACCOUNTING.TITLE' | translate }}</span>
       </h1>
+      @if (selectedUser() && tab() === 'invoices') {
+        <select [value]="yearFilter()" (change)="setYearFilter($any($event.target).value)"
+                [attr.aria-label]="'ACCOUNTING.FISCAL_YEAR' | translate: { year: '' }"
+                class="shrink-0 self-center px-3 py-2 rounded-btn bg-surface-alt border border-white/15 text-sm text-white
+                       focus:border-primary/60 focus:outline-none">
+          @for (y of yearOptions; track y) {
+            <option [value]="y" [selected]="yearFilter() === y">
+              {{ y ? ('ACCOUNTING.FISCAL_YEAR' | translate: { year: y }) : ('ACCOUNTING.YEAR_ALL' | translate) }}
+            </option>
+          }
+        </select>
+      }
+      </div>
       @if (selectedUser(); as user) {
         <nav aria-label="Breadcrumb">
             <ol class="flex items-center gap-2 text-sm">
@@ -531,7 +545,7 @@
                       @if (isColVisible('vatAmt')) {
                       <td class="px-4 py-3 text-right" [class.text-slate-500]="+inv.VAT_AMOUNT === 0 && !amountMismatch(inv, 'VAT_AMOUNT')"
                           [class.text-yellow-300]="amountMismatch(inv, 'VAT_AMOUNT')"
-                          [attr.title]="amountMismatchHint(inv, 'VAT_AMOUNT')">{{ inv.VAT_AMOUNT | number: '1.2-2' }}</td>
+                          [attr.title]="amountMismatchHint(inv, 'VAT_AMOUNT')">{{ vatBlank(inv) ? '' : (inv.VAT_AMOUNT | number: '1.2-2') }}</td>
                       }
                       @if (isColVisible('base')) {
                       <td class="px-4 py-3 text-right" [class.text-yellow-300]="amountMismatch(inv, 'BASE_AMOUNT')"
@@ -571,52 +585,103 @@
             </div>
           }
               } @else if (tab() === 'tax') {
-                <!-- Tax forms (drafts computed from the user's invoices); each one opens its own modal. -->
-                <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                  <button type="button" (click)="openVatReport()"
-                          class="group flex items-center gap-4 rounded-2xl border border-white/15 bg-surface-alt px-5 py-4 text-left
-                                 hover:border-primary/40 hover:bg-white/5 transition-colors">
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary-light">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" stroke="currentColor" stroke-width="1.7"
-                              stroke-linecap="round" stroke-linejoin="round"/>
-                      </svg>
-                    </span>
-                    <span class="text-base font-semibold text-white">{{ 'ACCOUNTING.VAT.OPEN' | translate }}</span>
-                  </button>
-                  <button type="button" (click)="openIrpfReport()"
-                          class="group flex items-center gap-4 rounded-2xl border border-white/15 bg-surface-alt px-5 py-4 text-left
-                                 hover:border-primary/40 hover:bg-white/5 transition-colors">
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary-light">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" stroke="currentColor" stroke-width="1.7"
-                              stroke-linecap="round" stroke-linejoin="round"/>
-                      </svg>
-                    </span>
-                    <span class="text-base font-semibold text-white">{{ 'ACCOUNTING.IRPF.OPEN' | translate }}</span>
-                  </button>
-                  <button type="button" (click)="openM349Report()"
-                          class="group flex items-center gap-4 rounded-2xl border border-white/15 bg-surface-alt px-5 py-4 text-left
-                                 hover:border-primary/40 hover:bg-white/5 transition-colors">
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary-light">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" stroke="currentColor" stroke-width="1.7"
-                              stroke-linecap="round" stroke-linejoin="round"/>
-                      </svg>
-                    </span>
-                    <span class="text-base font-semibold text-white">{{ 'ACCOUNTING.M349.OPEN' | translate }}</span>
-                  </button>
-                  <button type="button" (click)="openM390Report()"
-                          class="group flex items-center gap-4 rounded-2xl border border-white/15 bg-surface-alt px-5 py-4 text-left
-                                 hover:border-primary/40 hover:bg-white/5 transition-colors">
-                    <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary-light">
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" stroke="currentColor" stroke-width="1.7"
-                              stroke-linecap="round" stroke-linejoin="round"/>
-                      </svg>
-                    </span>
-                    <span class="text-base font-semibold text-white">{{ 'ACCOUNTING.M390.OPEN' | translate }}</span>
-                  </button>
+                <!-- Tax forms (drafts computed from the user's invoices); each one opens its own modal, with the model PDFs uploaded for it listed below. -->
+                <div class="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                  @for (card of taxCards; track card.model) {
+                    <div class="flex flex-col gap-2">
+                      <button type="button" (click)="openTaxCard(card.model)"
+                              class="group flex items-center gap-4 rounded-2xl border border-white/15 bg-surface-alt px-5 py-4 text-left
+                                     hover:border-primary/40 hover:bg-white/5 transition-colors">
+                        <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary-light">
+                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5" stroke="currentColor" stroke-width="1.7"
+                                  stroke-linecap="round" stroke-linejoin="round"/>
+                          </svg>
+                        </span>
+                        <span class="flex flex-col">
+                          <span class="text-base font-semibold text-white">{{ card.labelKey | translate }}</span>
+                          <span class="text-xs text-slate-400">{{ card.descKey | translate }}</span>
+                        </span>
+                      </button>
+                      @for (y of modelsByCard()[card.model]; track y.year) {
+                        <details [open]="y.year === currentYear" class="rounded-btn border border-white/10 bg-surface-alt">
+                          <summary class="flex cursor-pointer select-none items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-200 hover:text-white">
+                            <span>{{ y.year }}</span>
+                            <span class="text-xs font-normal text-slate-500">({{ y.files.length }})</span>
+                            <button type="button" (click)="downloadModelFolder(y, $event)" [disabled]="zipBusy()"
+                                    class="-ml-1 rounded p-1 text-slate-400 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+                                    [attr.aria-label]="'ACCOUNTING.DOWNLOAD_FOLDER' | translate: { name: y.year }"
+                                    [title]="'ACCOUNTING.DOWNLOAD_FOLDER' | translate: { name: y.year }">
+                              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" [class.animate-pulse]="zipBusy()">
+                                <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                              </svg>
+                            </button>
+                          </summary>
+                          <ul class="border-t border-white/10">
+                            @for (f of y.files; track f.name) {
+                              <li class="border-b border-white/10 last:border-b-0">
+                                <button type="button" (click)="openUploadedModel(f)" [disabled]="!!modelOpening()"
+                                        class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-slate-200
+                                               hover:bg-white/5 hover:text-white transition-colors disabled:opacity-50">
+                                  <svg class="shrink-0 text-primary-light" width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <path d="M7 3h7l4 4v14H7zM14 3v4h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+                                  </svg>
+                                  <span class="min-w-0 flex-1 truncate font-mono" [title]="f.name">{{ f.name }}</span>
+                                  <ng-container *ngTemplateOutlet="modelCheckIcon; context: { name: f.name }" />
+                                </button>
+                              </li>
+                            }
+                          </ul>
+                        </details>
+                      }
+                    </div>
+                  }
+                </div>
+
+                <!-- Drop model PDFs: each one is stored under <year>-T<quarter>-Mod-<model>, read from the document itself. -->
+                <div class="mt-6">
+                  <div class="rounded-2xl border-2 border-dashed px-6 py-8 text-center transition-colors"
+                       [class.border-primary]="modelsOver()" [class.bg-primary/10]="modelsOver()"
+                       [class.border-white/20]="!modelsOver()" [class.bg-surface-alt]="!modelsOver()"
+                       (dragover)="onModelsOver($event)" (dragleave)="onModelsLeave($event)" (drop)="onModelsDrop($event)">
+                    <svg class="mx-auto mb-3 text-primary-light" width="36" height="36" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path d="M12 16V4m0 0l-4 4m4-4l4 4M5 20h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <p class="text-lg font-semibold text-white">{{ 'ACCOUNTING.MODELS_DROP' | translate }}</p>
+                    <p class="mt-1 text-sm text-slate-400">{{ 'ACCOUNTING.MODELS_HINT' | translate }}</p>
+                    <input #modelsInput type="file" multiple class="hidden" accept="application/pdf" (change)="onModelsPicked($event)" />
+                    <button type="button" (click)="modelsInput.click()" [disabled]="modelsBusy()"
+                            class="mt-4 rounded-btn bg-primary px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-dark disabled:opacity-50">
+                      {{ 'ACCOUNTING.DOCS_BROWSE' | translate }}
+                    </button>
+                  </div>
+
+                  @if (modelsProgress(); as pr) {
+                    <p class="mt-4 text-sm text-slate-300" role="status">
+                      {{ 'ACCOUNTING.DOCS_PROCESSING' | translate: { done: pr.done, total: pr.total } }}
+                    </p>
+                  }
+
+                  @if (modelsResult(); as r) {
+                    <section class="mt-4 rounded-2xl border border-white/15 bg-surface-alt p-5" role="status" aria-live="polite">
+                      @if (r.ok) {
+                        <p class="text-sm text-green-400">{{ 'ACCOUNTING.MODELS_OK' | translate: { n: r.ok } }}</p>
+                      }
+                      @if (r.errors.length) {
+                        <ul class="mt-2 space-y-1 text-sm">
+                          @for (e of r.errors; track $index) {
+                            <li class="flex flex-wrap gap-x-2">
+                              <span class="font-mono text-white">{{ e.name }}</span>
+                              <span class="text-red-300">— {{ e.reasonKey | translate }}</span>
+                            </li>
+                          }
+                        </ul>
+                      }
+                      <button type="button" (click)="clearModelsResult()" class="mt-3 text-sm text-slate-400 transition-colors hover:text-white">
+                        {{ 'ACCOUNTING.DOCS_CLOSE' | translate }}
+                      </button>
+                    </section>
+                  }
                 </div>
               } @else if (tab() === 'docs') {
                 @if (isAdmin) {
@@ -678,8 +743,9 @@
                 </div>
                 }
 
-                <!-- Folders and files stored for this user -->
-                <section class="mt-8 max-w-3xl" [attr.aria-label]="'ACCOUNTING.DOCS_TREE' | translate">
+                <!-- Folders and files stored for this user: invoices on the left, tax models on the right -->
+                <div class="mt-8 grid items-start gap-6 lg:grid-cols-2">
+                <section [attr.aria-label]="'ACCOUNTING.DOCS_TREE' | translate">
                   <h3 class="mb-3 text-base font-bold text-white">{{ 'ACCOUNTING.DOCS_TREE' | translate }}</h3>
                   @if (docTreeLoading() && !docFiles().length) {
                     <p class="text-sm text-slate-400">{{ 'ACCOUNTING.LOADING' | translate }}</p>
@@ -693,6 +759,53 @@
                     </div>
                   }
                 </section>
+
+                <section [attr.aria-label]="'ACCOUNTING.MODELS_TREE' | translate">
+                  <h3 class="mb-3 text-base font-bold text-white">{{ 'ACCOUNTING.MODELS_TREE' | translate }}</h3>
+                  @if (!modelFiles().length) {
+                    <p class="text-sm text-slate-400">{{ 'ACCOUNTING.MODELS_TREE_EMPTY' | translate }}</p>
+                  } @else {
+                    <ul class="space-y-0.5 rounded-2xl border border-white/10 bg-surface-alt p-3">
+                      @for (y of modelTree(); track y.year) {
+                        <li>
+                          <details open>
+                            <summary class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1 text-sm text-slate-200 hover:bg-white/5">
+                              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0 text-yellow-400">
+                                <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                              </svg>
+                              <span class="font-medium">{{ y.year }}</span>
+                              <span class="text-xs text-slate-500">({{ y.files.length }})</span>
+                              <button type="button" (click)="downloadModelFolder(y, $event)" [disabled]="zipBusy()"
+                                      class="-ml-1 rounded p-1 text-slate-400 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
+                                      [attr.aria-label]="'ACCOUNTING.DOWNLOAD_FOLDER' | translate: { name: y.year }"
+                                      [title]="'ACCOUNTING.DOWNLOAD_FOLDER' | translate: { name: y.year }">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" [class.animate-pulse]="zipBusy()">
+                                  <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                                </svg>
+                              </button>
+                            </summary>
+                            <ul class="ml-5 space-y-0.5 border-l border-white/10 pl-3">
+                              @for (f of y.files; track f.name) {
+                                <li>
+                                  <button type="button" (click)="openUploadedModel(f)" [disabled]="!!modelOpening()"
+                                          class="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm text-slate-300 transition-colors hover:bg-white/5 hover:text-white disabled:opacity-50">
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0 text-primary-light">
+                                      <path d="M7 3h7l4 4v14H7zM14 3v4h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                                    </svg>
+                                    <span class="min-w-0 flex-1 truncate font-mono" [title]="f.name">{{ f.name }}</span>
+                                    <span class="shrink-0 text-xs text-slate-500">{{ formatSize(f.size) }}</span>
+                                    <ng-container *ngTemplateOutlet="modelCheckIcon; context: { name: f.name }" />
+                                  </button>
+                                </li>
+                              }
+                            </ul>
+                          </details>
+                        </li>
+                      }
+                    </ul>
+                  }
+                </section>
+                </div>
               } @else {
                 <p class="text-slate-400">{{ 'ACCOUNTING.TAB_SOON' | translate }}</p>
               }
@@ -701,6 +814,26 @@
     }
   </div>
 </section>
+
+<!-- Green check when the uploaded model matches the invoices, red cross when it does not; nothing while it is being read -->
+<ng-template #modelCheckIcon let-name="name">
+  @switch (modelValid()[name]) {
+    @case (true) {
+      <svg class="shrink-0 text-green-400" width="18" height="18" viewBox="0 0 24 24" fill="none" role="img"
+           [attr.aria-label]="'ACCOUNTING.MODELS_VALID' | translate">
+        <title>{{ 'ACCOUNTING.MODELS_VALID' | translate }}</title>
+        <path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    }
+    @case (false) {
+      <svg class="shrink-0 text-red-400" width="18" height="18" viewBox="0 0 24 24" fill="none" role="img"
+           [attr.aria-label]="'ACCOUNTING.MODELS_INVALID' | translate">
+        <title>{{ 'ACCOUNTING.MODELS_INVALID' | translate }}</title>
+        <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+    }
+  }
+</ng-template>
 
 <!-- One folder of the documents tree: sub-folders (collapsible) and its files; recursive -->
 <ng-template #folderNode let-node="node" let-depth="depth">
@@ -1216,7 +1349,7 @@
             </div>
             @if (vatExpected(); as exp) {
               <aside>
-                <app-tax-check model="303" [year]="period.year" [quarter]="period.quarter" [expected]="exp"
+                <app-tax-check model="303" [preload]="modelPreload()"[year]="period.year" [quarter]="period.quarter" [expected]="exp"
                                [tableBoxes]="vatTableBoxes" (figures)="vatCheck.set($event)" />
               </aside>
             }
@@ -1253,7 +1386,7 @@
             <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor"
                   stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          {{ 'ACCOUNTING.VAT.DOWNLOAD_PDF' | translate }}
+          {{ 'ACCOUNTING.VAT.GENERATE_303' | translate }}
         </button>
       </div>
     </div>
@@ -1413,7 +1546,7 @@
             </div>
             @if (irpfExpected(); as exp) {
               <aside>
-                <app-tax-check model="130" [year]="period.year" [quarter]="period.quarter" [expected]="exp"
+                <app-tax-check model="130" [preload]="modelPreload()"[year]="period.year" [quarter]="period.quarter" [expected]="exp"
                                [tableBoxes]="irpfTableBoxes" (figures)="irpfCheck.set($event)" />
               </aside>
             }
@@ -1434,7 +1567,7 @@
             <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor"
                   stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          {{ 'ACCOUNTING.VAT.DOWNLOAD_PDF' | translate }}
+          {{ 'ACCOUNTING.VAT.GENERATE_130' | translate }}
         </button>
       </div>
     </div>
@@ -1534,7 +1667,7 @@
             </div>
             @if (m390Expected(); as exp) {
               <aside>
-                <app-tax-check model="390" [year]="period.year" [quarter]="0" [expected]="exp"
+                <app-tax-check model="390" [preload]="modelPreload()"[year]="period.year" [quarter]="0" [expected]="exp"
                                [tableBoxes]="m390TableBoxes" (figures)="m390Check.set($event)" />
               </aside>
             }
@@ -1555,7 +1688,7 @@
             <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor"
                   stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          {{ 'ACCOUNTING.VAT.DOWNLOAD_PDF' | translate }}
+          {{ 'ACCOUNTING.VAT.GENERATE_390' | translate }}
         </button>
       </div>
     </div>
@@ -1712,7 +1845,7 @@
           </div>
           @if (m349Expected(); as exp) {
             <aside>
-              <app-tax-check model="349" [year]="period.year" [quarter]="period.quarter" [expected]="exp"
+              <app-tax-check model="349" [preload]="modelPreload()"[year]="period.year" [quarter]="period.quarter" [expected]="exp"
                              [tableBoxes]="m349TableBoxes" [tableOperators]="true" (figures)="m349Check.set($event)" />
             </aside>
           }
@@ -1738,7 +1871,7 @@
             <path d="M12 3v12m0 0l-4-4m4 4l4-4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" stroke="currentColor"
                   stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
           </svg>
-          {{ 'ACCOUNTING.VAT.DOWNLOAD_PDF' | translate }}
+          {{ 'ACCOUNTING.VAT.GENERATE_349' | translate }}
         </button>
       </div>
     </div>

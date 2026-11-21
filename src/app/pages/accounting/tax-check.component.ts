@@ -1,4 +1,4 @@
-import { Component, computed, effect, input, output, signal } from '@angular/core';
+import { Component, computed, effect, input, output, signal, untracked } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import { TranslatePipe } from '@ngx-translate/core';
 import { extractPdfItems } from '../../utils/pdf-text';
@@ -41,6 +41,8 @@ export class TaxCheckComponent {
   readonly tableBoxes = input<readonly number[]>([]);
   /** Same for the operator rows of the 349 table (a base that differs, or an operator the document lacks). */
   readonly tableOperators = input(false);
+  /** A document to load as soon as it is set (an uploaded model opened from the list). */
+  readonly preload = input<File | null>(null);
 
   /** Issues worth spelling out in the summary. */
   listedIssues = computed(() => (this.result()?.issues ?? []).filter(i => !(i.kind === 'box' && !i.fromInput && this.tableBoxes().includes(i.box))
@@ -73,6 +75,10 @@ export class TaxCheckComponent {
   readonly figures = output<TaxFigures | null>();
 
   constructor() {
+    effect(() => {
+      const file = this.preload();
+      if (file) untracked(() => this.load(file));
+    });
     effect(() => {
       const res = this.result();
       const r = this.read();

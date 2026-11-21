@@ -15,12 +15,13 @@ import Anthropic from '@anthropic-ai/sdk';
 import {
   isDbConfigured, findActiveUserByNick, listUsers, listUsersFor, findUserAccess, isSupervisorOf, listInvoicesByUser, createInvoice, updateInvoice,
   createUser, upgradeUserPassword, listRelationships, createSupervisorRelationship,
-  getInvoiceStorageInfo, addInvoiceComment, listInvoiceComments, markCommentsSeen, setInvoiceDocument, clearInvoiceDocument, listInvoiceDocuments, listUserDocuments,
+  findUserNick, getInvoiceStorageInfo, addInvoiceComment, listInvoiceComments, markCommentsSeen, setInvoiceDocument, clearInvoiceDocument, listInvoiceDocuments, listUserDocuments,
   INVOICE_ENUMS, type InvoiceUpdate,
 } from './db/user.repository';
 import {
   MAX_DOC_BYTES, detectKind, folderFor, fileNameFor, sha256Hex,
   saveFile, moveFile, removeFile, fileExists, openFile, readStoredFile,
+  parseTaxModelName, taxModelPath, listTaxModels,
 } from './storage/invoice-storage';
 import { zip } from './app/utils/zip';
 import { classifyInvoice, type InvoiceOwner } from './accounting/classify-invoice';
@@ -400,6 +401,112 @@ app.post('/api/accounting/users/:id/documents', async (req, res) => {
     res.end(Buffer.from(out.buffer, out.byteOffset, out.byteLength));
   } catch (err) {
     logger.error({ err, userId }, 'Accounting — failed to zip attachments');
+    res.status(503).json({ error: 'Service unavailable' });
+  }
+});
+
+// ── Tax models (303, 130, 349, 390): filled-in PDFs kept per user, one per model and period ──
+
+/** authenticate() + valid user id + access to that user's data. Replies 400/401/403/503 itself and returns null when not. */
+async function authenticateModelsOwner(req: express.Request, res: express.Response): Promise<{ me: Principal; userId: number; nick: string } | null> {
+  const me = await authenticate(req, res);
+  if (!me) return null;
+  const userId = Number(req.params['id']);
+  if (!Number.isInteger(userId) || userId <= 0) { res.status(400).json({ error: 'Invalid user id' }); return null; }
+  try {
+    if (!(await mayAccessUser(me, userId))) { res.status(403).json({ error: 'Forbidden' }); return null; }
+    const nick = await findUserNick(userId);
+    if (!nick) { res.status(404).json({ error: 'User not found' }); return null; }
+    return { me, userId, nick };
+  } catch (err) {
+    logger.error({ err, userId }, 'Accounting — failed to authorise tax model access');
+    res.status(503).json({ error: 'Service unavailable' });
+    return null;
+  }
+}
+
+app.get('/api/accounting/users/:id/models', async (req, res) => {
+  const owner = await authenticateModelsOwner(req, res);
+  if (!owner) return;
+  try {
+    res.json({ models: await listTaxModels(owner.nick) });
+  } catch (err) {
+    logger.error({ err, userId: owner.userId }, 'Accounting — failed to list tax models');
+    res.status(503).json({ error: 'Service unavailable' });
+  }
+});
+
+// The model PDF is the raw request body; :name is <yyyy>-T<q>-Mod-<model> (or <yyyy>-Mod-390) and decides where it is stored.
+app.put('/api/accounting/users/:id/models/:name',
+  express.raw({ type: () => true, limit: MAX_DOC_BYTES + 1024 }),
+  async (req, res) => {
+    const owner = await authenticateModelsOwner(req, res);
+    if (!owner) return;
+    const ref = parseTaxModelName(String(req.params['name']));
+    if (!ref) { res.status(400).json({ error: 'Invalid model name' }); return; }
+    const body = req.body as unknown;
+    if (!Buffer.isBuffer(body) || body.length === 0) { res.status(400).json({ error: 'Empty file' }); return; }
+    if (body.length > MAX_DOC_BYTES) { res.status(413).json({ error: 'File too large' }); return; }
+    if (detectKind(body)?.mime !== 'application/pdf') { res.status(415).json({ error: 'Only PDF files are allowed' }); return; }
+    try {
+      await saveFile(taxModelPath(owner.nick, ref.name), body);
+      logger.info({ userId: owner.userId, model: ref.name, bytes: body.length, by: owner.me.id }, 'Accounting — tax model stored');
+      res.json({ model: { ...ref, size: body.length } });
+    } catch (err) {
+      logger.error({ err, userId: owner.userId, model: ref.name }, 'Accounting — failed to store tax model');
+      res.status(503).json({ error: 'Service unavailable' });
+    }
+  });
+
+app.get('/api/accounting/users/:id/models/:name', async (req, res) => {
+  const owner = await authenticateModelsOwner(req, res);
+  if (!owner) return;
+  const ref = parseTaxModelName(String(req.params['name']));
+  if (!ref) { res.status(400).json({ error: 'Invalid model name' }); return; }
+  try {
+    const rel = taxModelPath(owner.nick, ref.name);
+    if (!(await fileExists(rel))) { res.status(404).json({ error: 'No file' }); return; }
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', `inline; filename="${ref.name}.pdf"`);
+    const stream = openFile(rel);
+    stream.on('error', () => res.destroy());
+    stream.pipe(res);
+  } catch (err) {
+    logger.error({ err, userId: owner.userId, model: ref.name }, 'Accounting — failed to read tax model');
+    res.status(503).json({ error: 'Service unavailable' });
+  }
+});
+
+app.post('/api/accounting/users/:id/models/zip', async (req, res) => {
+  const owner = await authenticateModelsOwner(req, res);
+  if (!owner) return;
+  const raw = (req.body as { names?: unknown } | undefined)?.names;
+  const names = Array.isArray(raw)
+    ? [...new Set(raw.map(String).filter(n => !!parseTaxModelName(n)))] : [];
+  if (!names.length || names.length > MAX_ZIP_FILES) { res.status(400).json({ error: 'Invalid model names' }); return; }
+
+  try {
+    const files: { name: string; data: Uint8Array }[] = [];
+    let total = 0;
+    for (const name of names) {
+      const rel = taxModelPath(owner.nick, name);
+      if (!(await fileExists(rel))) continue;
+      const data = await readStoredFile(rel);
+      total += data.length;
+      if (total > MAX_ZIP_BYTES) { res.status(413).json({ error: 'Too many files to zip at once' }); return; }
+      files.push({ name: `${name}.pdf`, data });
+    }
+    if (!files.length) { res.status(404).json({ error: 'No files' }); return; }
+
+    const out = zip(files);
+    logger.info({ userId: owner.userId, files: files.length, bytes: out.length }, 'Accounting — tax models zipped');
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', 'attachment; filename="models.zip"');
+    res.setHeader('Content-Length', String(out.length));
+    res.end(Buffer.from(out.buffer, out.byteOffset, out.byteLength));
+  } catch (err) {
+    logger.error({ err, userId: owner.userId }, 'Accounting — failed to zip tax models');
     res.status(503).json({ error: 'Service unavailable' });
   }
 });

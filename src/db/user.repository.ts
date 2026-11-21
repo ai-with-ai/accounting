@@ -139,6 +139,11 @@ export async function findUserAccess(id: number): Promise<{ ID: number; PROFILE:
   return rows[0] as { ID: number; PROFILE: string; STATUS: string } | undefined;
 }
 
+export async function findUserNick(id: number): Promise<string | undefined> {
+  const [rows] = await getPool().execute<RowDataPacket[]>('SELECT `NICK` FROM `user` WHERE `ID` = ? LIMIT 1', [id]);
+  return (rows[0] as { NICK: string } | undefined)?.NICK;
+}
+
 /** True when `supervisorId` IS_SUPERVISOR_OF `userId` and the supervisor really is an ACCOUNTANT. */
 export async function isSupervisorOf(supervisorId: number, userId: number): Promise<boolean> {
   const [rows] = await getPool().execute<RowDataPacket[]>(

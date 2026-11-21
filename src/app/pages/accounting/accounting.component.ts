@@ -9,8 +9,11 @@ import { XLSX_MIME, XlsxCell, buildXlsx } from '../../utils/xlsx';
 import { PDF_MIME } from '../../utils/pdf';
 import { buildModelo303Pdf } from '../../utils/modelo303-pdf';
 import { TaxCheckComponent, TaxFigures } from './tax-check.component';
+import { extractPdfItems } from '../../utils/pdf-text';
+import { parseTaxPdf } from '../../utils/tax-pdf-parse';
+import { UploadedModel, taxModelName } from '../../utils/tax-model-name';
 import { DecimalInputDirective } from '../../directives/decimal-input.directive';
-import type { ExpectedModel } from '../../utils/tax-validate';
+import { ExpectedModel, ReadTaxModel, TaxModelId, checkIdentity, checkModel, readConsistency } from '../../utils/tax-validate';
 import { buildModelo130Pdf } from '../../utils/modelo130-pdf';
 import { FORMULAS_130, computeModelo130 } from '../../utils/irpf130';
 import { buildModelo349Pdf } from '../../utils/modelo349-pdf';
@@ -155,6 +158,14 @@ export class AccountingComponent implements OnInit {
   private readonly savedFilters = this.loadFilters();
 
   topicFilter = signal<'ALL' | 'WORK' | 'RENT'>(this.savedFilters.topic);
+
+  /** Fiscal year dropdown next to the page title: 0 = all years. */
+  readonly yearOptions = [0, 2023, 2024, 2025, 2026] as const;
+  yearFilter = signal<number>(0);
+
+  setYearFilter(value: string) {
+    this.yearFilter.set(Number(value) || 0);
+  }
 
   // Same order as the <th> cells in the template.
   userColumns: Column<UserRecord>[] = [
@@ -369,7 +380,9 @@ export class AccountingComponent implements OnInit {
   filteredInvoices = computed(() => {
     this.lang();
     const topic = this.topicFilter();
-    const rows = topic === 'ALL' ? this.invoices() : this.invoices().filter(i => i.TOPIC === topic);
+    const year = this.yearFilter();
+    const byYear = year ? this.invoices().filter(i => i.INVOICE_YEAR === year) : this.invoices();
+    const rows = topic === 'ALL' ? byYear : byYear.filter(i => i.TOPIC === topic);
     const { from, to } = this.dateRange();
     const ranged = from ? rows.filter(i => i.INVOICE_DATE >= from && (!to || i.INVOICE_DATE <= to)) : rows;   // ISO dates compare as text
     return this.applySort(this.applyFilters(ranged, this.invoiceColumns, this.invoiceFilters(), 'invoices'));
@@ -1226,10 +1239,10 @@ export class AccountingComponent implements OnInit {
     });
   });
 
-  /** Warning only (it does not block saving): TOTAL differs from BASE + VAT. */
+  /** Warning only (it does not block saving): TOTAL differs from BASE + VAT (skipped for international invoices where total = base). */
   totalWarning = computed<string | null>(() => {
     const f = this.form();
-    if (!f) return null;
+    if (!f || f.INTRA_COMMUNITY === '1') return null;
     const amounts = [f.TOTAL_AMOUNT, f.BASE_AMOUNT, f.VAT_AMOUNT].map(v => (v.trim() === '' ? NaN : Number(v)));
     if (amounts.some(n => !Number.isFinite(n) || n < 0)) return null;
     return Math.abs(amounts[0] - (amounts[1] + amounts[2])) > 0.01 ? 'ACCOUNTING.WARN_TOTAL' : null;
@@ -1291,7 +1304,8 @@ export class AccountingComponent implements OnInit {
 
   /**
    * Derives BASE and VAT € from the invoice total:
-   *  - VAT % or TOTAL changed → BASE = TOTAL / (1 + VAT%) and VAT € = TOTAL − BASE.
+   *  - International (INTRA_COMMUNITY): BASE = TOTAL, VAT € = TOTAL × 21% (reverse charge, always 21%).
+   *  - Domestic: BASE = TOTAL / (1 + VAT%), VAT € = TOTAL − BASE.
    * Editing BASE or VAT € by hand changes nothing else (they are typed in as printed on the invoice).
    * Nothing is touched while the inputs involved are blank or invalid.
    */
@@ -1300,9 +1314,15 @@ export class AccountingComponent implements OnInit {
     const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
     const total = num(f.TOTAL_AMOUNT);
 
-    if (changed === 'VAT_RATE' || changed === 'TOTAL_AMOUNT') {
+    if (changed === 'INTRA_COMMUNITY' || changed === 'VAT_RATE' || changed === 'TOTAL_AMOUNT'
+        || (changed === 'TYPE' && f.INTRA_COMMUNITY === '1')) {
+      if (!Number.isFinite(total) || total < 0) return f;
+      if (f.INTRA_COMMUNITY === '1') {
+        const base = round2(total);
+        return { ...f, BASE_AMOUNT: base.toFixed(2), VAT_AMOUNT: round2(base * this.intraVatPct(f.TYPE) / 100).toFixed(2) };
+      }
       const rate = num(f.VAT_RATE);
-      if (!Number.isFinite(total) || !Number.isFinite(rate) || rate < 0) return f;
+      if (!Number.isFinite(rate) || rate < 0) return f;
       const base = round2(total / (1 + rate / 100));
       return { ...f, BASE_AMOUNT: base.toFixed(2), VAT_AMOUNT: round2(total - base).toFixed(2) };
     }
@@ -1319,12 +1339,31 @@ export class AccountingComponent implements OnInit {
     return expected !== null && Math.abs(Number(inv[field]) - expected) > 0.01;
   }
 
-  /** Amount implied by TOTAL and IVA %, or null when the invoice has no usable TOTAL / IVA % / stored value. */
+  /** VAT % of an international operation: 0 on income (no VAT charged), 21 otherwise (reverse charge). */
+  private intraVatPct(type: string): number {
+    return type === 'INGRESO' ? 0 : 21;
+  }
+
+  /** True when the VAT € cell has nothing to show: an international income whose VAT is the expected 0. */
+  vatBlank(inv: InvoiceRecord): boolean {
+    return !!inv.INTRA_COMMUNITY && inv.TYPE === 'INGRESO' && !this.amountMismatch(inv, 'VAT_AMOUNT');
+  }
+
+  /**
+   * Amount implied by TOTAL and IVA %, or null when the invoice has no usable TOTAL / stored value.
+   *  - International: BASE = TOTAL, VAT € = TOTAL × 21% (0% on income; reverse charge, rate ignored).
+   *  - Domestic: BASE = TOTAL / (1 + IVA%), VAT € = TOTAL − BASE.
+   */
   private expectedAmount(inv: InvoiceRecord, field: 'VAT_AMOUNT' | 'BASE_AMOUNT'): number | null {
-    const total = Number(inv.TOTAL_AMOUNT), rate = Number(inv.VAT_RATE), actual = Number(inv[field]);
-    if (inv.TOTAL_AMOUNT === '' || inv.TOTAL_AMOUNT == null || inv.VAT_RATE == null || String(inv.VAT_RATE) === ''
-        || !Number.isFinite(total) || !Number.isFinite(rate) || rate < 0 || !Number.isFinite(actual)) return null;
+    const total = Number(inv.TOTAL_AMOUNT), actual = Number(inv[field]);
+    if (inv.TOTAL_AMOUNT === '' || inv.TOTAL_AMOUNT == null
+        || !Number.isFinite(total) || total < 0 || !Number.isFinite(actual)) return null;
     const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+    if (inv.INTRA_COMMUNITY) {
+      return field === 'BASE_AMOUNT' ? round2(total) : round2(total * this.intraVatPct(inv.TYPE) / 100);
+    }
+    const rate = Number(inv.VAT_RATE);
+    if (inv.VAT_RATE == null || String(inv.VAT_RATE) === '' || !Number.isFinite(rate) || rate < 0) return null;
     const base = round2(total / (1 + rate / 100));
     return field === 'BASE_AMOUNT' ? base : round2(total - base);
   }
@@ -1333,9 +1372,10 @@ export class AccountingComponent implements OnInit {
   amountMismatchHint(inv: InvoiceRecord, field: 'VAT_AMOUNT' | 'BASE_AMOUNT'): string | null {
     if (!this.amountMismatch(inv, field)) return null;
     const fmt = (n: number) => formatNumber(n, 'en-US', '1.2-2');
+    const rate = inv.INTRA_COMMUNITY ? this.intraVatPct(inv.TYPE) : inv.VAT_RATE;
     return this.translate.instant(
       field === 'BASE_AMOUNT' ? 'ACCOUNTING.AMOUNT_MISMATCH_BASE' : 'ACCOUNTING.AMOUNT_MISMATCH_VAT',
-      { total: fmt(Number(inv.TOTAL_AMOUNT)), rate: inv.VAT_RATE, expected: fmt(this.expectedAmount(inv, field)!), actual: fmt(Number(inv[field])) },
+      { total: fmt(Number(inv.TOTAL_AMOUNT)), rate, expected: fmt(this.expectedAmount(inv, field)!), actual: fmt(Number(inv[field])) },
     );
   }
 
@@ -1566,6 +1606,248 @@ export class AccountingComponent implements OnInit {
   selectTab(key: 'invoices' | 'tax' | 'docs') {
     this.tab.set(key);
     if (key === 'docs') this.loadDocTree();
+    if (key === 'tax' || key === 'docs') this.loadModels();
+  }
+
+  /** Uploaded models as year folders (latest first), each with its files by quarter and model. */
+  modelTree = computed(() => {
+    const years = new Map<number, UploadedModel[]>();
+    for (const m of this.modelFiles()) years.set(m.year, [...(years.get(m.year) ?? []), m]);
+    return [...years.entries()]
+      .sort(([a], [b]) => b - a)
+      .map(([year, files]) => ({
+        year,
+        files: files.sort((a, b) => (a.quarter ?? 5) - (b.quarter ?? 5) || a.model.localeCompare(b.model)),
+      }));
+  });
+
+  // ── Tax forms tab: model PDFs dropped here are kept on the server and listed under their model's button ──
+  readonly taxCards = [
+    { model: '303', labelKey: 'ACCOUNTING.VAT.OPEN', descKey: 'ACCOUNTING.MODEL_DESC.303' },
+    { model: '130', labelKey: 'ACCOUNTING.IRPF.OPEN', descKey: 'ACCOUNTING.MODEL_DESC.130' },
+    { model: '349', labelKey: 'ACCOUNTING.M349.OPEN', descKey: 'ACCOUNTING.MODEL_DESC.349' },
+    { model: '390', labelKey: 'ACCOUNTING.M390.OPEN', descKey: 'ACCOUNTING.MODEL_DESC.390' },
+  ] as const;
+
+  modelFiles    = signal<UploadedModel[]>([]);
+  modelsOver    = signal(false);
+  modelsBusy    = signal(false);
+  modelsProgress = signal<{ done: number; total: number } | null>(null);
+  modelsResult  = signal<{ ok: number; errors: { name: string; reasonKey: string }[] } | null>(null);
+  /** Name of the uploaded model being fetched to open its modal. */
+  modelOpening  = signal('');
+  /** The uploaded model the open modal starts with (null when the modal was opened from the button). */
+  modelPreload  = signal<File | null>(null);
+
+  readonly currentYear = new Date().getFullYear();
+
+  /** Uploaded models grouped by model number and then by year (latest first, latest quarter first inside a year). */
+  modelsByCard = computed(() => {
+    const by: Record<string, { year: number; files: UploadedModel[] }[]> = {};
+    const sorted = [...this.modelFiles()].sort((a, b) => b.year - a.year || (b.quarter ?? 0) - (a.quarter ?? 0));
+    for (const m of sorted) {
+      const years = (by[m.model] ??= []);
+      const last = years[years.length - 1];
+      if (last?.year === m.year) last.files.push(m);
+      else years.push({ year: m.year, files: [m] });
+    }
+    return by;
+  });
+
+  /** What each uploaded PDF says, read once per file version ('error' when it has no readable text). */
+  private modelReads = signal<Record<string, ReadTaxModel | 'error'>>({});
+  private modelReadsRequested = new Set<string>();
+
+  private modelKey(userId: number, m: UploadedModel): string {
+    return `${userId}/${m.name}:${m.mtime}`;
+  }
+
+  private readonly readUploadedModels = effect(() => {
+    const user = this.selectedUser();
+    if (!user) return;
+    for (const m of this.modelFiles()) {
+      const key = this.modelKey(user.ID, m);
+      if (this.modelReadsRequested.has(key)) continue;
+      this.modelReadsRequested.add(key);
+      this.readUploadedModel(user.ID, m, key);
+    }
+  });
+
+  private async readUploadedModel(userId: number, m: UploadedModel, key: string) {
+    let blob: Blob;
+    try {
+      blob = await firstValueFrom(this.http.get(`/api/accounting/users/${userId}/models/${m.name}`, { headers: this.headers(), responseType: 'blob' }));
+    } catch (err) {
+      if ((err as { status?: number }).status === 401) this.auth.logout();
+      this.modelReadsRequested.delete(key);   // a network failure is not a verdict: no icon, and it is tried again on the next load
+      return;
+    }
+    let result: ReadTaxModel | 'error';
+    try {
+      const pages = await extractPdfItems(new Uint8Array(await blob.arrayBuffer()));
+      result = pages.some(p => p.length) ? parseTaxPdf(pages) : 'error';
+    } catch {
+      result = 'error';
+    }
+    this.modelReads.update(r => ({ ...r, [key]: result }));
+  }
+
+  /** What the invoices say the model should contain (no figures typed in by the user: carry-overs, withholdings…). */
+  private expectedFor(m: UploadedModel): ExpectedModel {
+    const rows = this.invoices();
+    const quarter = m.quarter ?? 0;
+    switch (m.model) {
+      case '303':
+        return { boxes: computeModelo303(rows.filter(i => inVatPeriod(i, m.year, quarter))).b };
+      case '130':
+        return { boxes: computeModelo130(rows.filter(i => i.INVOICE_YEAR === m.year), quarter).b };
+      case '349': {
+        const d = computeModelo349(intraGroups(rows.filter(i => inVatPeriod(i, m.year, quarter))), this.m349Operators());
+        return {
+          boxes: { 1: d.operators, 2: d.amount },
+          operators: d.lines.map(l => ({ concept: l.concept, clave: l.clave, base: l.base, country: l.country, nif: l.nif, name: l.name })),
+        };
+      }
+      default:
+        return { boxes: computeModelo390(rows.filter(i => i.INVOICE_YEAR === m.year)).b };
+    }
+  }
+
+  /** Per uploaded model name: true when the document is that model and period and every figure matches the invoices, false otherwise. Absent while it is still being read. */
+  modelValid = computed<Record<string, boolean>>(() => {
+    const user = this.selectedUser();
+    const out: Record<string, boolean> = {};
+    if (!user || this.invoicesLoading() || this.invoicesError()) return out;
+    const reads = this.modelReads();
+    for (const m of this.modelFiles()) {
+      const read = reads[this.modelKey(user.ID, m)];
+      if (!read) continue;
+      const id = m.model as TaxModelId;
+      out[m.name] = read !== 'error'
+        && checkIdentity(read, id, m.year, m.quarter ?? 0).ok
+        && readConsistency(id, read).length === 0
+        && checkModel(id, this.expectedFor(m), read).ok;
+    }
+    return out;
+  });
+
+  loadModels() {
+    const user = this.selectedUser();
+    if (!user) return;
+    this.loadM349();
+    this.http.get<{ models: UploadedModel[] }>(`/api/accounting/users/${user.ID}/models`, { headers: this.headers() }).subscribe({
+      next: res => { if (this.selectedUser()?.ID === user.ID) this.modelFiles.set(res.models); },
+      error: err => { if (err.status === 401) this.auth.logout(); },
+    });
+  }
+
+  /** Opens the modal of a model from its button, with nothing loaded. */
+  openTaxCard(model: string) {
+    this.modelPreload.set(null);
+    switch (model) {
+      case '303': this.openVatReport(); break;
+      case '130': this.openIrpfReport(); break;
+      case '349': this.openM349Report(); break;
+      case '390': this.openM390Report(); break;
+    }
+  }
+
+  /** Opens the modal of an uploaded model on its period, with the document already loaded in it. */
+  openUploadedModel(m: UploadedModel) {
+    const user = this.selectedUser();
+    if (!user || this.modelOpening()) return;
+    this.modelOpening.set(m.name);
+    this.http.get(`/api/accounting/users/${user.ID}/models/${m.name}`, { headers: this.headers(), responseType: 'blob' }).subscribe({
+      next: blob => {
+        this.modelOpening.set('');
+        this.openTaxCard(m.model);
+        const q = m.quarter ?? 0;
+        switch (m.model) {
+          case '303': this.setVatPeriod(m.year, q); break;
+          case '130': this.setIrpfPeriod(m.year, q); break;
+          case '349': this.setM349Period(m.year, q); break;
+          case '390': this.setM390Year(m.year); break;
+        }
+        this.modelPreload.set(new File([blob], `${m.name}.pdf`, { type: 'application/pdf' }));
+      },
+      error: err => {
+        if (err.status === 401) this.auth.logout();
+        this.modelOpening.set('');
+        this.modelsResult.set({ ok: 0, errors: [{ name: m.name, reasonKey: 'ACCOUNTING.MODELS_ERR_OPEN' }] });
+      },
+    });
+  }
+
+  onModelsOver(event: DragEvent) {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    this.modelsOver.set(true);
+  }
+
+  onModelsLeave(event: DragEvent) {
+    const box = event.currentTarget as HTMLElement;
+    if (!event.relatedTarget || !box.contains(event.relatedTarget as Node)) this.modelsOver.set(false);
+  }
+
+  onModelsDrop(event: DragEvent) {
+    event.preventDefault();
+    this.modelsOver.set(false);
+    this.uploadModels(Array.from(event.dataTransfer?.files ?? []));
+  }
+
+  onModelsPicked(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    this.uploadModels(files);
+  }
+
+  clearModelsResult() {
+    this.modelsResult.set(null);
+  }
+
+  private async uploadModels(files: File[]) {
+    const user = this.selectedUser();
+    if (!user || this.modelsBusy() || !files.length) return;
+    this.modelsBusy.set(true);
+    this.modelsResult.set(null);
+    this.modelsProgress.set({ done: 0, total: files.length });
+    let ok = 0;
+    const errors: { name: string; reasonKey: string }[] = [];
+
+    for (const [index, file] of files.entries()) {
+      const reasonKey = await this.uploadOneModel(user.ID, file);
+      if (reasonKey) errors.push({ name: file.name, reasonKey });
+      else ok++;
+      this.modelsProgress.set({ done: index + 1, total: files.length });
+    }
+    this.modelsBusy.set(false);
+    this.modelsProgress.set(null);
+    this.modelsResult.set({ ok, errors });
+    this.loadModels();
+  }
+
+  /** Reads which model, year and quarter the PDF is from its own text and stores it under that name. Returns null on success or the i18n key of the failure. */
+  private async uploadOneModel(userId: number, file: File): Promise<string | null> {
+    if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) return 'ACCOUNTING.CHECK.ERR_NOT_PDF';
+    if (file.size > MAX_DOC_BYTES) return 'ACCOUNTING.CHECK.ERR_TOO_BIG';
+    let name: string | null;
+    try {
+      const pages = await extractPdfItems(new Uint8Array(await file.arrayBuffer()));
+      if (!pages.some(p => p.length)) return 'ACCOUNTING.CHECK.ERR_NO_TEXT';
+      name = taxModelName(parseTaxPdf(pages));
+    } catch {
+      return 'ACCOUNTING.CHECK.ERR_READ';
+    }
+    if (!name) return 'ACCOUNTING.MODELS_ERR_UNKNOWN';
+    try {
+      const headers = this.headers().set('Content-Type', 'application/pdf');
+      await firstValueFrom(this.http.put(`/api/accounting/users/${userId}/models/${name}`, file, { headers }));
+      return null;
+    } catch (err) {
+      if ((err as { status?: number }).status === 401) this.auth.logout();
+      return 'ACCOUNTING.DOCS_ERR_UPLOAD';
+    }
   }
 
   loadDocTree() {
@@ -1601,6 +1883,32 @@ export class AccountingComponent implements OnInit {
     };
     walk(node);
     this.downloadZip(ids, node.name);
+  }
+
+  downloadModelFolder(y: { year: number; files: UploadedModel[] }, event: Event) {
+    event.preventDefault();
+    event.stopPropagation();
+    const user = this.selectedUser();
+    if (!user || !y.files.length || this.zipBusy()) return;
+    this.zipBusy.set(true);
+    this.docError.set('');
+    const names = y.files.map(f => f.name);
+    this.http.post(`/api/accounting/users/${user.ID}/models/zip`, { names }, { headers: this.headers(), responseType: 'blob' }).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const a = globalThis.document.createElement('a');
+        a.href = url;
+        a.download = `modelos-${y.year}-${user.NICK}-${new Date().toISOString().slice(0, 10)}.zip`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+        this.zipBusy.set(false);
+      },
+      error: err => {
+        if (err.status === 401) this.auth.logout();
+        this.zipBusy.set(false);
+        this.docError.set('ACCOUNTING.ERR_DOWNLOAD');
+      },
+    });
   }
 
   formatSize(bytes: number | null): string {
@@ -1872,6 +2180,8 @@ export class AccountingComponent implements OnInit {
     this.tab.set('invoices');
     this.docsResult.set(null);
     this.docFiles.set([]);
+    this.modelFiles.set([]);
+    this.modelsResult.set(null);
     this.sort.set({ key: 'id', dir: 'asc' });
     this.expandedYears.set([]);
     this.closeDropdown();
