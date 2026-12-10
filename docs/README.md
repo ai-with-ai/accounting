@@ -123,7 +123,7 @@ El resto de usuarios (clientes y contables) se crean desde la pantalla de admini
 
 **4. Variables de entorno**
 
-Crear `accounting/.env.local` (se lee también `.env`; ver `src/env.ts`):
+Crear `.env.local` (se lee también `.env`; ver `src/env.ts`):
 
 | Variable | Uso |
 |----------|-----|
@@ -242,34 +242,37 @@ accounting/
 
 ```mermaid
 flowchart TB
-    DEV[Desarrollo local<br/>npm start :4300] -->|git push| GH[(Repositorio privado)]
-    GH -->|build + copia manual| VPS
+    DEV[Desarrollo local<br/>npm start :4300] -->|git push| GH[(GitHub<br/>ai-with-ai/accounting)]
+    GH -->|despliegue automático| HOST
 
-    subgraph VPS["VPS Hostinger"]
-        PROXY[Proxy inverso<br/>subdominio accounting.*]
-        NODEP[Node: serve:ssr:accounting<br/>:4001]
-        MYSQL[(MySQL 8.4)]
-        DISK[(storage/invoices)]
-        PROXY --> NODEP
+    subgraph HOST["Hostinger"]
+        BUILD[Build en Hostinger<br/>npm install + npm run build]
+        NODEP[Node: serve:ssr:accounting<br/>subdominio accounting.*]
+        MYSQL[(MySQL)]
+        DISK[(INVOICE_STORAGE_DIR<br/>persistente)]
+        BUILD --> NODEP
         NODEP --> MYSQL
         NODEP --> DISK
     end
 
-    USER[Usuarios] -->|HTTPS| PROXY
+    USER[Usuarios] -->|HTTPS| NODEP
     NODEP --> CLAUDE[Claude API]
-    PORT[Portfolio en Vercel] -. enlace externo .-> PROXY
+    PORT[Portfolio<br/>ai-with-ai/personal-page] -. enlace externo .-> NODEP
 ```
 
-**Proceso de despliegue (actual, manual):**
+**Proceso de despliegue (Hostinger, automático desde GitHub):**
 
-1. `npm run build` genera el bundle SSR en `dist/`.
-2. Se copia al VPS y se ejecuta `npm install` **en el propio VPS**, porque `@node-rs/argon2` es una dependencia nativa (declarada en `externalDependencies` de `angular.json`).
-3. Se aplican a mano las migraciones nuevas en MySQL (la 018 antes de arrancar la versión con argon2id).
-4. Se configuran las variables de entorno del servidor, con un `JWT_SECRET` propio.
-5. Se arranca `npm run serve:ssr:accounting`, detrás del proxy inverso del subdominio.
-6. En `angular.json`, `security.allowedHosts` debe incluir el dominio real o el SSR rechazará las peticiones.
+1. Un `git push` a la rama configurada (`main`) dispara el despliegue automático de Hostinger.
+2. Hostinger ejecuta `npm install` **en su propia máquina**, porque `@node-rs/argon2` es una dependencia nativa (declarada en `externalDependencies` de `angular.json`), y luego `npm run build`, que genera el bundle SSR en `dist/`.
+3. Arranca `npm run serve:ssr:accounting` (puerto `PORT`, interfaz `ACCOUNTING_HOST`).
+4. Las variables de entorno (`DB_*`, `JWT_SECRET` propio, `ANTHROPIC_API_KEY`, `INVOICE_STORAGE_DIR`...) se definen en el panel de Hostinger, no en el repositorio.
+5. Las migraciones SQL **no** se aplican solas: se ejecutan a mano en MySQL antes del despliegue que las necesite (la 018 antes de arrancar la versión con argon2id).
+6. Los adjuntos van en `INVOICE_STORAGE_DIR`, fuera de la carpeta que se reconstruye en cada despliegue, y se incluyen en las copias de seguridad.
+7. En `angular.json`, `security.allowedHosts` debe incluir el dominio real o el SSR rechazará las peticiones.
 
-La aplicación vive en un subdominio propio y es independiente del portfolio público (que está en Vercel), con quien solo se enlazan mutuamente. Ambas apps usan `JWT_SECRET` distintos.
+Los detalles que dependen del plan de Hostinger están marcados como **[confirmar]** en `.agents/workflows/deploy-hostinger.md`.
+
+La aplicación vive en un subdominio propio y es independiente del portfolio público (repositorio `ai-with-ai/personal-page`), con quien solo se enlazan mutuamente. Ambas apps usan `JWT_SECRET` distintos.
 
 ### 2.5. Seguridad
 

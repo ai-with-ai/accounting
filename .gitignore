@@ -48,7 +48,6 @@ src/tailwind.output.css
 .env
 .env.local
 
-.vercel
 .env*
 
 # Local DB seeds containing credentials
