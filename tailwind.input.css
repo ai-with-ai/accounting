@@ -53,6 +53,9 @@
 .compact-table .col-id { width: 1%; white-space: nowrap; }
 .compact-table .col-id input[type='search'],
 .compact-table .col-id .filter-btn { min-width: 3.75rem; }
+/* ID alone is even narrower: 2.5rem filter and 0.5rem side padding in header, filter and body cells. */
+.compact-table .col-idnum { padding-left: 0.5rem; padding-right: 0.5rem; }
+.compact-table .col-idnum input[type='search'] { min-width: 2.5rem; }
 
 /*
  * Invoices table: sticky header with OPAQUE separators. With border-collapse the borders of a sticky <thead>

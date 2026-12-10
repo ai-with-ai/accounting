@@ -1,8 +1,4 @@
 import './env';
-// Allow corporate proxy certificates in dev (TLS verification disabled for outbound fetch)
-if (process.env['NODE_ENV'] !== 'production') {
-  process.env['NODE_TLS_REJECT_UNAUTHORIZED'] = '0';
-}
 import {
   AngularNodeAppEngine,
   createNodeRequestHandler,
@@ -11,6 +7,7 @@ import {
 } from '@angular/ssr/node';
 import express from 'express';
 import { join } from 'node:path';
+import tls from 'node:tls';
 import Anthropic from '@anthropic-ai/sdk';
 import {
   isDbConfigured, findActiveUserByNick, listUsers, listUsersFor, findUserAccess, isSupervisorOf, listInvoicesByUser, createInvoice, updateInvoice,
@@ -117,6 +114,15 @@ async function mayAccessUser(me: Principal, userId: number): Promise<boolean> {
 }
 
 const browserDistFolder = join(import.meta.dirname, '../browser');
+// Trust locally installed proxy certificates in development while verifying HTTPS.
+if (
+  process.env['NODE_ENV'] !== 'production'
+  && 'getCACertificates' in tls && typeof tls.getCACertificates === 'function'
+  && 'setDefaultCACertificates' in tls && typeof tls.setDefaultCACertificates === 'function'
+) {
+  tls.setDefaultCACertificates([...tls.getCACertificates('default'), ...tls.getCACertificates('system')]);
+}
+
 const app = express();
 const angularApp = new AngularNodeAppEngine();
 
@@ -845,10 +851,11 @@ app.use((req, res, next) => {
 });
 
 if (isMainModule(import.meta.url) || process.env['pm_id']) {
-  const port = process.env['PORT'] || 4001;
-  app.listen(port, (error) => {
+  const port = Number(process.env['PORT'] || 4001);
+  const host = process.env['ACCOUNTING_HOST'] || '127.0.0.1';
+  app.listen(port, host, (error) => {
     if (error) throw error;
-    logger.info({ port, env: process.env['NODE_ENV'] ?? 'development' }, `Server listening on http://localhost:${port}`);
+    logger.info({ host, port, env: process.env['NODE_ENV'] ?? 'development' }, 'Accounting server listening');
   });
 }
 

@@ -42,7 +42,7 @@
             "externalDependencies": ["@node-rs/argon2"],
             "outputMode": "server",
             "security": {
-              "allowedHosts": ["localhost"]
+              "allowedHosts": ["localhost", "127.0.0.1"]
             },
             "ssr": {
               "entry": "src/server.ts"
@@ -79,7 +79,7 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
-          "options": { "port": 4300 },
+          "options": { "port": 4300, "host": "127.0.0.1", "allowedHosts": ["localhost"] },
           "configurations": {
             "production": {
               "buildTarget": "accounting:build:production"

@@ -1,8 +1,7 @@
 <section class="min-h-screen py-24 px-4 max-w-[1920px] mx-auto">
   <div class="w-full">
     <div class="mb-10">
-      <div class="flex items-start justify-between gap-4 mb-4">
-      <h1 class="flex items-center gap-4 text-4xl md:text-5xl font-bold">
+      <h1 class="flex items-center gap-4 mb-4 text-4xl md:text-5xl font-bold">
         <!-- Calculator: accounting -->
         <svg class="shrink-0 w-10 h-10 md:w-12 md:h-12 text-primary-light" viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <rect x="5" y="2.5" width="14" height="19" rx="2.5" stroke="currentColor" stroke-width="1.6"/>
@@ -15,19 +14,6 @@
         </svg>
         <span>{{ 'ACCOUNTING.TITLE' | translate }}</span>
       </h1>
-      @if (selectedUser() && tab() === 'invoices') {
-        <select [value]="yearFilter()" (change)="setYearFilter($any($event.target).value)"
-                [attr.aria-label]="'ACCOUNTING.FISCAL_YEAR' | translate: { year: '' }"
-                class="shrink-0 self-center px-3 py-2 rounded-btn bg-surface-alt border border-white/15 text-sm text-white
-                       focus:border-primary/60 focus:outline-none">
-          @for (y of yearOptions; track y) {
-            <option [value]="y" [selected]="yearFilter() === y">
-              {{ y ? ('ACCOUNTING.FISCAL_YEAR' | translate: { year: y }) : ('ACCOUNTING.YEAR_ALL' | translate) }}
-            </option>
-          }
-        </select>
-      }
-      </div>
       @if (selectedUser(); as user) {
         <nav aria-label="Breadcrumb">
             <ol class="flex items-center gap-2 text-sm">
@@ -51,6 +37,20 @@
         </nav>
       } @else {
         <p class="text-slate-400 text-lg">{{ 'ACCOUNTING.SUBTITLE' | translate }} {{ 'ACCOUNTING.SUBTITLE_HINT' | translate }}</p>
+      }
+      @if (selectedUser() && tab() === 'invoices') {
+        <div class="mt-4 flex justify-end">
+          <select [value]="yearFilter()" (change)="setYearFilter($any($event.target).value)"
+                  [attr.aria-label]="'ACCOUNTING.FISCAL_YEAR' | translate: { year: '' }"
+                  class="px-3 py-2 rounded-btn bg-surface-alt border border-white/15 text-sm text-white
+                         focus:border-primary/60 focus:outline-none">
+            @for (y of yearOptions; track y) {
+              <option [value]="y" [selected]="yearFilter() === y">
+                {{ y ? ('ACCOUNTING.FISCAL_YEAR' | translate: { year: y }) : ('ACCOUNTING.YEAR_ALL' | translate) }}
+              </option>
+            }
+          </select>
+        </div>
       }
     </div>
 
@@ -133,10 +133,10 @@
         <div>
               <!-- Tabs of the accounting area (Resumen / Informes are not offered). -->
               <div #stickyTabs role="tablist" [attr.aria-label]="'ACCOUNTING.TITLE' | translate"
-                   class="sticky top-16 z-40 -mx-4 mb-2 flex flex-wrap items-center gap-2 border-b border-white/10 bg-surface px-4 pb-3 pt-2">
+                   class="sticky top-16 z-40 -mx-4 mb-2 flex flex-wrap items-center gap-2 min-[360px]:flex-nowrap max-[429px]:gap-1 border-b border-white/10 bg-surface px-4 pb-3 pt-2">
                 @for (t of tabs; track t.key) {
                   <button type="button" role="tab" (click)="selectTab(t.key)" [attr.aria-selected]="tab() === t.key"
-                          class="inline-flex items-center gap-2 rounded-btn px-4 py-2 text-sm font-medium transition-colors"
+                          class="inline-flex items-center gap-2 rounded-btn px-4 py-2 text-sm font-medium whitespace-nowrap transition-colors max-[429px]:gap-1.5 max-[429px]:px-[10px]"
                           [class.bg-primary]="tab() === t.key" [class.text-white]="tab() === t.key"
                           [class.shadow-lg]="tab() === t.key"
                           [class.text-slate-300]="tab() !== t.key" [class.hover:bg-white/5]="tab() !== t.key">
@@ -153,7 +153,13 @@
                         }
                       }
                     </svg>
-                    {{ t.labelKey | translate }}
+                    @if (t.key === 'docs') {
+                      <!-- Under 430px the long label is shortened so the three tabs fit on one row. -->
+                      <span class="max-[429px]:hidden">{{ t.labelKey | translate }}</span>
+                      <span class="hidden max-[429px]:inline">{{ 'ACCOUNTING.TAB_DOCS_SHORT' | translate }}</span>
+                    } @else {
+                      {{ t.labelKey | translate }}
+                    }
                   </button>
                 }
               </div>
@@ -301,23 +307,22 @@
             }
             @if (!invoicesLoading() && !invoicesError()) {
             <!-- Summary of the current selection (the invoices left by the filters): one card per type -->
-            <div id="selection-summary" class="flex flex-wrap gap-3" role="group" [attr.aria-label]="'ACCOUNTING.SEL_TITLE' | translate">
+            <div id="selection-summary" class="flex flex-wrap gap-3 min-[361px]:flex-nowrap" role="group" [attr.aria-label]="'ACCOUNTING.SEL_TITLE' | translate">
               @for (p of summaryPanels.slice(1); track p.kind) {
                 @let s = $any(invoiceStats().by)[p.kind];
-                <div class="flex min-w-[15rem] flex-1 items-center gap-4 rounded-2xl border px-4 py-3" [attr.data-kind]="p.kind"
+                <div class="flex w-full min-w-0 flex-1 flex-col items-start gap-1 rounded-2xl border px-2 py-2 min-[361px]:w-auto sm:px-4 sm:py-3 lg:flex-row lg:items-center lg:gap-4" [attr.data-kind]="p.kind"
                      [style.border-color]="'rgba(' + p.rgb + ', 0.4)'"
                      [style.background]="'linear-gradient(135deg, rgba(' + p.rgb + ', 0.22), rgba(' + p.rgb + ', 0.06))'">
-                  <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-lg font-bold" [class]="p.text"
+                  <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold lg:h-12 lg:w-12 lg:text-lg" [class]="p.text"
                         [style.background]="'rgba(' + p.rgb + ', 0.25)'"
                         [attr.title]="s.count + ' ' + ('ACCOUNTING.INVOICES_COUNT' | translate)"
                         [attr.aria-label]="s.count + ' ' + ('ACCOUNTING.INVOICES_COUNT' | translate)">{{ s.count }}</span>
                   <div class="min-w-0">
                     <p class="text-sm font-semibold" [class]="p.text">{{ p.title | translate }}</p>
-                    <p class="text-4xl font-bold leading-tight text-white">{{ s.total | number: '1.2-2' }}</p>
-                    <p class="mt-1 text-base font-semibold text-slate-200 font-mono">
-                      <span class="font-sans text-sm font-normal text-slate-400">{{ 'ACCOUNTING.SUM_BASE' | translate }}</span> {{ s.base | number: '1.2-2' }}
-                      <span class="mx-1 text-slate-600" aria-hidden="true">·</span>
-                      <span class="font-sans text-sm font-normal text-slate-400">{{ 'ACCOUNTING.SUM_VAT' | translate }}</span> {{ s.vat | number: '1.2-2' }}
+                    <p class="text-base font-bold leading-tight text-white sm:text-2xl xl:text-4xl">{{ s.total | number: '1.2-2' }}</p>
+                    <p class="mt-1 text-xs font-semibold text-slate-200 font-mono sm:text-base">
+                      <span class="block"><span class="font-sans text-sm font-normal text-slate-400">{{ 'ACCOUNTING.SUM_BASE' | translate }}</span> {{ s.base | number: '1.2-2' }}</span>
+                      <span class="block"><span class="font-sans text-sm font-normal text-slate-400">{{ 'ACCOUNTING.SUM_VAT' | translate }}</span> {{ s.vat | number: '1.2-2' }}</span>
                     </p>
                   </div>
                 </div>
@@ -350,9 +355,9 @@
                           </svg>
                           {{ 'ACCOUNTING.ADD_INVOICE' | translate }}
                         </button>
-                        <span class="text-xs font-normal normal-case text-slate-300">
+                        <span class="text-xs font-normal normal-case text-slate-300 max-[459px]:flex max-[459px]:flex-col">
                           <strong class="text-white">{{ invoiceStats().count }}</strong> {{ 'ACCOUNTING.INVOICES_COUNT' | translate }}
-                          <span class="mx-1 text-slate-600" aria-hidden="true">·</span>
+                          <span class="mx-1 text-slate-600 max-[459px]:hidden" aria-hidden="true">·</span>
                           {{ 'ACCOUNTING.COL_TOTAL' | translate }}:
                           <strong class="text-white">{{ invoiceStats().total | number: '1.2-2' }}</strong>
                         </span>
@@ -403,7 +408,7 @@
                     @for (col of invoiceColumns; track col.key) {
                       @if (isColVisible(col.key)) {
                         <th scope="col" class="px-4 py-3" [class.text-right]="isNumericCol(col.key)"
-                            [class.col-id]="isNarrowCol(col.key)"
+                            [class.col-id]="isNarrowCol(col.key)" [class.col-idnum]="col.key === 'id'"
                             [attr.aria-sort]="ariaSort(col.key)">
                           <button type="button" (click)="toggleSort(col.key)"
                                   class="group inline-flex items-center gap-1 uppercase transition-colors hover:text-white"
@@ -428,7 +433,7 @@
                   <tr class="normal-case">
                     @for (col of invoiceColumns; track col.key) {
                       @if (isColVisible(col.key)) {
-                      <th class="px-2 pb-3 font-normal" [class.col-id]="isNarrowCol(col.key)" [class.col-doc]="col.key === 'document'">
+                      <th class="px-2 pb-3 font-normal" [class.col-id]="isNarrowCol(col.key)" [class.col-idnum]="col.key === 'id'" [class.col-doc]="col.key === 'document'">
                         @if (col.enumGroup) {
                           <ng-container *ngTemplateOutlet="enumFilter; context: { prefix: 'invoices', col: col }" />
                         } @else if (col.key === 'date') {
@@ -468,7 +473,7 @@
                         (click)="openInvoice(inv)"
                         (keydown.enter)="openInvoice(inv)">
                       @if (isColVisible('id')) {
-                      <td class="px-4 py-3 font-mono text-slate-400 col-id">{{ inv.ID }}</td>
+                      <td class="px-4 py-3 font-mono text-slate-400 col-id col-idnum">{{ inv.ID }}</td>
                       }
                       @if (isColVisible('intern')) {
                       @let kind = intKind(inv);
@@ -768,7 +773,7 @@
                     <ul class="space-y-0.5 rounded-2xl border border-white/10 bg-surface-alt p-3">
                       @for (y of modelTree(); track y.year) {
                         <li>
-                          <details open>
+                          <details>
                             <summary class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1 text-sm text-slate-200 hover:bg-white/5">
                               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0 text-yellow-400">
                                 <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
@@ -840,7 +845,7 @@
   <ul class="space-y-0.5" [class.ml-5]="depth > 0" [class.border-l]="depth > 0" [class.border-white/10]="depth > 0" [class.pl-3]="depth > 0">
     @for (f of node.folders; track f.name) {
       <li>
-        <details [open]="depth < 2">
+        <details [open]="depth < 1">
           <summary class="flex cursor-pointer select-none items-center gap-2 rounded px-2 py-1 text-sm text-slate-200 hover:bg-white/5">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true" class="shrink-0 text-yellow-400">
               <path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
@@ -1929,8 +1934,8 @@
 
 <!-- Invoice detail / edit modal -->
 @if (editingInvoice(); as inv) {
-  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" (click)="onBackdrop()">
-    <div class="w-full max-w-3xl max-h-[90vh] overflow-auto rounded-card bg-surface-alt border border-white/15 shadow-2xl"
+  <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 max-[799px]:p-0" (click)="onBackdrop()">
+    <div class="w-full max-w-3xl max-h-[90vh] overflow-auto rounded-card bg-surface-alt border border-white/15 shadow-2xl max-[799px]:h-dvh max-[799px]:max-h-none max-[799px]:max-w-none max-[799px]:rounded-none max-[799px]:border-0"
          role="dialog" aria-modal="true" aria-labelledby="invoice-modal-title"
          (click)="$event.stopPropagation()">
       <div class="px-6 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
@@ -1972,16 +1977,16 @@
       </div>
 
       @if (form(); as f) {
-        <div class="px-6 py-5 grid sm:grid-cols-2 gap-4">
+        <div class="px-6 py-5 grid grid-cols-1 gap-4 min-[361px]:grid-cols-2 max-[799px]:px-4 max-[799px]:gap-3">
           @for (field of editFields; track field.key) {
             @if (field.kind !== 'toggle' && field.key !== 'AMORT_PCT' && field.key !== 'INTRA_TYPE') {
               @if (field.key === 'TYPE') {
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-2 gap-3 min-[361px]:max-[639px]:col-span-2">
                   <div><ng-container *ngTemplateOutlet="editField; context: { field: field, f: f, inv: inv }" /></div>
                   <div><ng-container *ngTemplateOutlet="editField; context: { field: amortField, f: f, inv: inv }" /></div>
                 </div>
               } @else {
-                <div [class.sm:col-span-2]="field.kind === 'text'">
+                <div [class]="field.kind === 'text' ? 'min-[361px]:col-span-2' : ''">
                   <ng-container *ngTemplateOutlet="editField; context: { field: field, f: f, inv: inv }" />
                 </div>
               }

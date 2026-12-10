@@ -4,6 +4,7 @@
   "scripts": {
     "ng": "ng",
     "start": "concurrently \"npx @tailwindcss/cli -i ./tailwind.input.css -o ./src/tailwind.output.css --watch\" \"ng serve\"",
+    "start:mariadb": "node scripts/start-mariadb.mjs",
     "build": "npx @tailwindcss/cli -i ./tailwind.input.css -o ./src/tailwind.output.css && ng build",
     "tw:watch": "npx @tailwindcss/cli -i ./tailwind.input.css -o ./src/tailwind.output.css --watch",
     "tw:build": "npx @tailwindcss/cli -i ./tailwind.input.css -o ./src/tailwind.output.css",
